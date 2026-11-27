@@ -108,9 +108,8 @@ def context(objects, box, scene, fmt):
 
 
 def evaluate(image, dimensions, hint, models, settings, references, reference_exact):
-    sharpness = quality(image, dimensions)
     result = {"dimensions": dimensions, "type": "Uncertain", "format": "Unclassified",
-              "confidence": None, "score": None, "components": {"Sharpness": sharpness},
+              "confidence": None, "score": None, "components": {},
               "traffic": None, "light": "Uncertain", "region": None, "objects": None,
               "display": "Unknown", "structure": "Unknown", "physical_size": None,
               "reason": "The local visual model is unavailable. Execution eligibility is undetermined."}
@@ -118,8 +117,21 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
         result.update(type="Artwork", reason="The decoded image matches supplied reference artwork.")
         return result
     if not models.vision:
+        result["components"]["Sharpness"] = quality(image, dimensions)
         return result
-    full = models.images([image])[0]
+    if references is not None:
+        match = locate(image, references) if references else None
+        if match is None:
+            result.update(reference_status="Unverified", reason="No supplied artwork could be verified in this image.")
+            return result
+        candidate, reference, inliers, agreement = match
+        result.update(reference_status="Verified", reference_name=reference.name, reference_id=reference.identity,
+                      reference_inliers=inliers, reference_agreement=round(agreement, 3))
+        full, crop_vector = models.images([image, candidate[-1]])
+    else:
+        full = models.images([image])[0]
+    sharpness = quality(image, dimensions)
+    result["components"]["Sharpness"] = sharpness
     result["embedding"] = full.tolist()
     # The best-matching context prompt represents a diverse OOH execution class.
     # Negative groups also include multiple phrasings to reduce prompt sensitivity.
@@ -143,16 +155,7 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
         "a digital LED billboard or electronic advertising screen",
         "a printed advertising billboard or paper poster installation",
     ]).T, .20, .022)
-    if references is not None:
-        match = locate(image, references)
-        if match is None:
-            result.update(reference_status="Unverified", reason="No supplied artwork could be verified in this execution photo.")
-            return result
-        candidate, reference, inliers, agreement = match
-        result.update(reference_status="Verified", reference_name=reference.name, reference_id=reference.identity,
-                      reference_inliers=inliers, reference_agreement=round(agreement, 3))
-        crop_vector = models.images([candidate[-1]])[0]
-    else:
+    if references is None:
         candidates = proposals(image)
         if not candidates:
             result["reason"] = "Likely execution photo. No advertising surface could be localized."

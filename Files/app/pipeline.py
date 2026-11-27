@@ -18,6 +18,7 @@ from .models import Models
 from .references import Reference, artwork, select_best
 
 CACHE_VERSION = 7
+REFERENCE_CACHE_VERSION = 8
 
 
 class Cancelled(Exception):
@@ -64,7 +65,7 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
     files = list(discover(root, (*output_exclusions, reference, store.directory), control.check,
                           lambda error: scan_errors.append(str(error))))
     rows, exact, pixels, similar = [], {}, {}, []
-    selected = duplicates = 0
+    selected = duplicates = verified = 0
     if not files:
         return rows, ["No supported images were found.", *scan_errors]
     progress({"stage": "Loading local models", "total": len(files), "done": 0})
@@ -98,8 +99,11 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
         if not references:
             scan_errors.append("No matchable artwork could be indexed. Reference verification remains required.")
     analysis_settings = [settings.threshold, settings.confidence, settings.traffic, settings.weights, settings.formats]
-    version = [CACHE_VERSION, model_signature, models.notes, analysis_settings,
-               [(r.identity, r.name) for r in references] if reference else None, sorted(reference_ids)]
+    version = [REFERENCE_CACHE_VERSION if reference else CACHE_VERSION, model_signature, models.notes,
+               analysis_settings, [(r.identity, r.name) for r in references] if reference else None, sorted(reference_ids)]
+    previous_version = [CACHE_VERSION, *version[1:]]
+    setup_elapsed = time.monotonic() - started
+    last_progress = 0.0
     with closing(store.connect()) as db:
         for i, path in enumerate(files, 1):
             control.check()
@@ -115,6 +119,12 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
                     hint = str(path.relative_to(root))
                     cache_key = hashlib.sha256(json.dumps([version, digest, hint]).encode()).hexdigest()
                     analysis = store.get(db, cache_key)
+                    if analysis is None and reference:
+                        legacy_key = hashlib.sha256(json.dumps([previous_version, digest, hint]).encode()).hexdigest()
+                        cached = store.get(db, legacy_key)
+                        # V03 checked artwork only after classifying a likely execution.
+                        if cached and cached.get("reference_status") in ("Verified", "Unverified"):
+                            analysis = cached
                     thumb = store.thumbnails / f"{digest}.jpg"
                     if analysis is None or not thumb.is_file():
                         image, dimensions, identity = load(path, identity=True)
@@ -139,9 +149,12 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
                         pixels[identity] = row
                         score = row["score"]
                         row["status"] = ("Selected" if score >= settings.threshold else "Rejected") if score is not None else row["type"]
-                        if row["status"] == "Execution":
-                            row["status"] = "Rejected" if row.get("reference_status") == "Unverified" else "Uncertain"
-                        find_similar(row, similar, settings.sensitivity)
+                        if row.get("reference_status") == "Unverified":
+                            row["status"] = "Rejected"
+                        elif row["status"] == "Execution":
+                            row["status"] = "Uncertain"
+                        if not reference or row.get("reference_status") == "Verified":
+                            find_similar(row, similar, settings.sensitivity)
                     exact[digest] = row
             except Exception:
                 logging.warning("Analysis failed for %s", path, exc_info=True)
@@ -153,14 +166,20 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
             rows.append(row)
             selected += row["status"] == "Selected"
             duplicates += row["status"] == "Duplicate"
+            verified += row["status"] != "Duplicate" and row.get("reference_status") == "Verified"
             elapsed = time.monotonic() - started
-            progress(dict(stage="Analyzing images and classifying placements", total=len(files), done=i,
-                          current=row, elapsed=elapsed, eta=(elapsed/i)*(len(files)-i) if i >= 3 else None,
-                          selected=selected, duplicates=duplicates))
+            if i <= 3 or i == len(files) or elapsed - last_progress >= .20:
+                progress(dict(stage="Checking reference artwork and scoring verified photos" if reference else
+                                    "Analyzing images and classifying placements",
+                              total=len(files), done=i, current=row, elapsed=elapsed,
+                              eta=((elapsed-setup_elapsed)/i)*(len(files)-i) if i >= 3 else None,
+                              selected=selected, duplicates=duplicates, verified=verified if reference else None))
+                last_progress = elapsed
     control.check()
     if reference:
         select_best(rows)
-        scan_errors.append("Export is limited to the highest-scoring qualifying photo per verified artwork.")
+        scan_errors.append(f"{verified:,} photos matched supplied artwork. "
+                           "Export is limited to the highest-scoring qualifying photo per verified artwork.")
     return rows, [*models.notes, *scan_errors]
 
 

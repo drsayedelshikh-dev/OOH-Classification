@@ -537,6 +537,8 @@ class Window(QMainWindow):
         if total:
             line = f"{done:,} / {total:,} images"
             if "selected" in state:
+                if state.get("verified") is not None:
+                    line += f"    ·    {state['verified']:,} artwork matches"
                 line += f"    ·    {state['selected']:,} qualified    ·    {state['duplicates']:,} duplicates"
             self.process_counts.setText(line)
         if "elapsed" in state:

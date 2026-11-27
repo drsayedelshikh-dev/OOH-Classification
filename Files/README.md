@@ -109,3 +109,10 @@ The benchmark uses the chosen folder without exporting, and reports fresh and wa
 ## Improve accuracy with agency photographs
 
 Label a representative dataset by image type, documented format, principal surface corners, visible obstructions, and reviewer quality preferences. Include lookalike mockups, artwork exports, unfamiliar formats, difficult angles, and matched day/night or busy/empty shots. Split by campaign and location so near-identical photos stay in one split. Measure false auto-exports and missed qualifying photos on held-out campaigns. Use the labels to train a dedicated placement detector, calibrate the uncertainty gate, expand agency aliases, and tune the ranking against reviewer preferences. Retain a separate group of unknown formats to test abstention. Integrations are localized in `app/models.py` and `app/analysis.py`.
+
+### Reference processing in V04
+
+Artwork verification runs before AI inference. Images that do not match skip
+the AI scoring step. Progress shows artwork matches and threshold-qualified
+photos separately. Cached V03 results that already verified artwork are reused
+when their files and settings still match.
