@@ -237,6 +237,7 @@ class Window(QMainWindow):
         setup, form_area = panel()
         form = QFormLayout()
         self.reference_box = self.path_field(form, "Reference artwork (optional)")
+        self.reference_box.setPlaceholderText("Supplied artwork limits export to the best verified photo per creative")
         self.destination_box = self.path_field(form, "Output destination")
         self.destination_box.setText(self.settings.output)
         self.destination_box.setPlaceholderText("Defaults to the input folder")
@@ -535,7 +536,7 @@ class Window(QMainWindow):
         if total:
             line = f"{done:,} / {total:,} images"
             if "selected" in state:
-                line += f"    ·    {state['selected']:,} selected    ·    {state['duplicates']:,} duplicates"
+                line += f"    ·    {state['selected']:,} qualified    ·    {state['duplicates']:,} duplicates"
             self.process_counts.setText(line)
         if "elapsed" in state:
             fmt = lambda secs: time.strftime("%H:%M:%S", time.gmtime(secs))
@@ -617,7 +618,7 @@ class Window(QMainWindow):
         self.output = None
         self.export_destination.setText(str(self.session_root))
         self.refresh_results()
-        self.dashboard_note.setText("Saved analysis. Export checks that original files are unchanged.")
+        self.dashboard_note.setText("Saved analysis. Run a new analysis to apply current reference artwork rules.")
         self.go("Overview")
 
     def refresh_results(self):

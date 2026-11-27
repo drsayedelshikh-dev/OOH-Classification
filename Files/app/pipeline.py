@@ -8,14 +8,16 @@ import logging
 import time
 import tempfile
 
+import cv2
 import numpy as np
 
 from .analysis import evaluate
 from .config import MODELS
 from .imaging import discover, file_digest, load, perceptual
 from .models import Models
+from .references import Reference, artwork, select_best
 
-CACHE_VERSION = 6
+CACHE_VERSION = 7
 
 
 class Cancelled(Exception):
@@ -70,23 +72,34 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
     models = model_factory(settings.gpu, model_folder)
     model_signature = [(p.name, p.stat().st_size, p.stat().st_mtime_ns)
                        for p in sorted(model_folder.glob("*")) if p.is_file()]
-    reference_hashes, reference_ids, reference_vectors = set(), set(), []
+    reference_hashes, reference_ids = set(), set()
+    references = [] if reference else None
     if reference:
         progress({"stage": "Indexing supplied reference artwork", "total": len(files), "done": 0})
-        for path in discover(reference, checkpoint=control.check):
-            control.check()
-            try:
-                image, _, identity = load(path, identity=True)
-                reference_hashes.add(identity)
-                reference_ids.add(file_digest(path))
-                if models.vision and len(reference_vectors) < 128:
-                    reference_vectors.append(models.images([image])[0])
-            except Exception:
-                logging.warning("Could not index reference %s", path, exc_info=True)
-                scan_errors.append(f"Skipped unreadable reference artwork {path.name}.")
-    reference_vectors = np.stack(reference_vectors) if reference_vectors else None
+        with closing(store.connect()) as db:
+            for path in discover(reference, checkpoint=control.check):
+                control.check()
+                try:
+                    digest = file_digest(path)
+                    key = "artwork-v1:" + digest
+                    cached = store.get(db, key)
+                    if cached is None:
+                        image, _, identity = load(path, identity=True)
+                        cached = {"identity": identity, "features": artwork(image)}
+                        store.cache(db, key, cached)
+                    identity = cached["identity"]
+                    if identity not in reference_hashes and cached["features"] is not None:
+                        references.append(Reference(path.name, identity, cached["features"]))
+                    reference_hashes.add(identity)
+                    reference_ids.add(digest)
+                except (OSError, ValueError, cv2.error):
+                    logging.warning("Could not index reference %s", path, exc_info=True)
+                    scan_errors.append(f"Skipped unreadable reference artwork {path.name}.")
+        if not references:
+            scan_errors.append("No matchable artwork could be indexed. Reference verification remains required.")
     analysis_settings = [settings.threshold, settings.confidence, settings.traffic, settings.weights, settings.formats]
-    version = [CACHE_VERSION, model_signature, models.notes, analysis_settings, sorted(reference_ids)]
+    version = [CACHE_VERSION, model_signature, models.notes, analysis_settings,
+               [(r.identity, r.name) for r in references] if reference else None, sorted(reference_ids)]
     with closing(store.connect()) as db:
         for i, path in enumerate(files, 1):
             control.check()
@@ -106,7 +119,7 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
                     if analysis is None or not thumb.is_file():
                         image, dimensions, identity = load(path, identity=True)
                         if analysis is None:
-                            analysis = evaluate(image, dimensions, hint, models, settings, reference_vectors,
+                            analysis = evaluate(image, dimensions, hint, models, settings, references,
                                                 digest in reference_ids or identity in reference_hashes)
                             analysis.update(pixel_digest=identity, phash=perceptual(image), dimensions=list(dimensions))
                             store.cache(db, cache_key, analysis)
@@ -127,7 +140,7 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
                         score = row["score"]
                         row["status"] = ("Selected" if score >= settings.threshold else "Rejected") if score is not None else row["type"]
                         if row["status"] == "Execution":
-                            row["status"] = "Uncertain"
+                            row["status"] = "Rejected" if row.get("reference_status") == "Unverified" else "Uncertain"
                         find_similar(row, similar, settings.sensitivity)
                     exact[digest] = row
             except Exception:
@@ -145,6 +158,9 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
                           current=row, elapsed=elapsed, eta=(elapsed/i)*(len(files)-i) if i >= 3 else None,
                           selected=selected, duplicates=duplicates))
     control.check()
+    if reference:
+        select_best(rows)
+        scan_errors.append("Export is limited to the highest-scoring qualifying photo per verified artwork.")
     return rows, [*models.notes, *scan_errors]
 
 

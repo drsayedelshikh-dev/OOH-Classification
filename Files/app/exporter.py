@@ -1,15 +1,16 @@
-"""Stage and verify original bytes before publishing selected results."""
+"""Copy selected originals into a uniquely reserved output folder."""
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 import csv
 import json
-import os
 import re
 import shutil
-import tempfile
+import hashlib
+import logging
+import stat
 
-from .imaging import OUTPUT_PREFIX, file_digest
+from .imaging import OUTPUT_PREFIX
 
 
 def safe_name(text, limit=75):
@@ -58,13 +59,24 @@ def export(root, destination, rows, report, control, progress):
     if sum(path.stat().st_size for _, _, path in sources) > shutil.disk_usage(destination).free:
         raise OSError("The output destination has insufficient free space.")
     prefix = OUTPUT_PREFIX + datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    staging = Path(tempfile.mkdtemp(prefix=".ooh-stage-", dir=destination))
     published = None
+    for i in range(1, 10_000):
+        candidate = destination / (prefix if i == 1 else f"{prefix}_{i}")
+        try:
+            candidate.mkdir()
+        except FileExistsError:
+            continue
+        except PermissionError as exc:
+            raise PermissionError(f"Cannot create an export folder in {destination}. Choose a writable folder.") from exc
+        published = candidate
+        break
+    if published is None:
+        raise OSError("Could not reserve an export folder.")
     seen = set()
     try:
         for i, (row, group, path) in enumerate(sources, 1):
             control.check()
-            target_dir = staging / group
+            target_dir = published / group
             target_dir.mkdir(parents=True, exist_ok=True)
             stem, ext = safe_name(path.stem, 130), path.suffix
             filename, number = stem + ext, 2
@@ -72,42 +84,39 @@ def export(root, destination, rows, report, control, progress):
                 filename = f"{stem}_{number}{ext}"
                 number += 1
             target = target_dir / filename
-            shutil.copy2(path, target)
-            if file_digest(target) != row["digest"]:
+            checksum = hashlib.sha256()
+            with path.open("rb") as original, target.open("xb") as copied:
+                while block := original.read(1024 * 1024):
+                    control.check()
+                    copied.write(block)
+                    checksum.update(block)
+            if checksum.hexdigest() != row["digest"]:
                 raise ValueError(f"Source changed since analysis: {path.name}")
+            shutil.copystat(path, target)
             seen.add(str(group / filename).casefold())
             progress(dict(stage="Copying and verifying originals", done=i, total=len(plan)))
         if report == "JSON":
-            (staging / "analysis.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+            (published / "analysis.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
         if report == "CSV":
-            with (staging / "analysis.csv").open("w", newline="", encoding="utf-8-sig") as stream:
-                fields = "path name status type format score confidence traffic dimensions reason".split()
+            with (published / "analysis.csv").open("w", newline="", encoding="utf-8-sig") as stream:
+                fields = "path name status type format score confidence traffic dimensions reference_name reference_status reference_inliers reference_agreement reason".split()
                 writer = csv.DictWriter(stream, fields, extrasaction="ignore")
                 writer.writeheader()
                 for row in rows:
                     writer.writerow({k: ("'" + v if isinstance(v, str) and v.lstrip().startswith(
                         ("=", "+", "-", "@")) else v) for k, v in row.items() if k in fields})
         control.check()
-        for i in range(1, 10_000):
-            candidate = destination / (prefix if i == 1 else f"{prefix}_{i}")
-            try:
-                candidate.mkdir()
-            except FileExistsError:
-                continue
-            published = candidate
-            break
-        if published is None:
-            raise OSError("Could not reserve an export folder.")
-        if os.name == "nt":
-            # Existing directory cannot be replaced atomically on Windows.
-            for entry in staging.iterdir():
-                entry.rename(published / entry.name)
-        else:
-            staging.replace(published)
         return published
     except BaseException:
-        if published:
-            shutil.rmtree(published)
+        try:
+            shutil.rmtree(published, onexc=remove_readonly)
+        except OSError:
+            logging.exception("Could not remove incomplete export %s", published)
         raise
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
+
+
+def remove_readonly(function, path, error):
+    if not isinstance(error, PermissionError):
+        raise error
+    Path(path).chmod(stat.S_IWRITE | stat.S_IREAD)
+    function(path)

@@ -6,6 +6,7 @@ import re
 import cv2
 import numpy as np
 
+from .references import locate
 from .imaging import area, intersection, proposals
 from .models import LIGHT_PROMPTS, REGION_PROMPTS, SCENE_PROMPTS, TYPE_GROUPS, VEHICLES, evidence
 
@@ -118,9 +119,7 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
         return result
     if not models.vision:
         return result
-    candidates = proposals(image)
-    vectors = models.images([image] + [c[-1] for c in candidates])
-    full = vectors[0]
+    full = models.images([image])[0]
     result["embedding"] = full.tolist()
     # The best-matching context prompt represents a diverse OOH execution class.
     # Negative groups also include multiple phrasings to reduce prompt sensitivity.
@@ -144,16 +143,29 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
         "a digital LED billboard or electronic advertising screen",
         "a printed advertising billboard or paper poster installation",
     ]).T, .20, .022)
-    region_scores = vectors[1:] @ models.texts(REGION_PROMPTS).T
-    if not len(region_scores):
-        result["reason"] = "Likely execution photo. No advertising surface could be localized."
-        return result
-    margins = region_scores[:, 0] - region_scores[:, 1]
-    candidate_index = int(margins.argmax())
-    if margins[candidate_index] < .018 or region_scores[candidate_index, 0] < .20:
-        result["reason"] = "Likely execution photo. The estimated placement lacked sufficient visual evidence."
-        return result
-    box, quad, ratio, perspective, crop = candidates[candidate_index]
+    if references is not None:
+        match = locate(image, references)
+        if match is None:
+            result.update(reference_status="Unverified", reason="No supplied artwork could be verified in this execution photo.")
+            return result
+        candidate, reference, inliers, agreement = match
+        result.update(reference_status="Verified", reference_name=reference.name, reference_id=reference.identity,
+                      reference_inliers=inliers, reference_agreement=round(agreement, 3))
+        crop_vector = models.images([candidate[-1]])[0]
+    else:
+        candidates = proposals(image)
+        if not candidates:
+            result["reason"] = "Likely execution photo. No advertising surface could be localized."
+            return result
+        vectors = models.images([c[-1] for c in candidates])
+        region_scores = vectors @ models.texts(REGION_PROMPTS).T
+        margins = region_scores[:, 0] - region_scores[:, 1]
+        candidate_index = int(margins.argmax())
+        if margins[candidate_index] < .018 or region_scores[candidate_index, 0] < .20:
+            result["reason"] = "Likely execution photo. The estimated placement lacked sufficient visual evidence."
+            return result
+        candidate, crop_vector = candidates[candidate_index], vectors[candidate_index]
+    box, quad, ratio, perspective, crop = candidate
     scene, _, scene_ok = evidence(full @ models.texts(SCENE_PROMPTS).T, .18, .012)
     objects = models.objects(image)
     # A detector can find a person or vehicle printed inside the creative.
@@ -170,7 +182,7 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
     visibility = bounded(40 + .62 * crisp(cv2.cvtColor(np.asarray(crop), cv2.COLOR_RGB2GRAY))
                          - (30 if clipping else 0))
     presentation_index, presentation_strength, presentation_ok = evidence(
-        vectors[candidate_index+1] @ models.texts([
+        crop_vector @ models.texts([
             "an advertising panel with clean smoothly installed material and an intact display",
             "an advertising panel with visibly torn wrinkled material or a broken display",
         ]).T, .23, .032)
@@ -193,8 +205,6 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
                   object_counts=counts, placement_may_be_cropped=clipping,
                   reason="No weighted criteria apply." if score is None else explanation(
                       score, settings.threshold, components, vehicles, clipping))
-    if references is not None:
-        result["reference_similarity"] = round(float((vectors[candidate_index+1] @ references.T).max()), 3)
     return result
 
 

@@ -3,10 +3,6 @@
 
 OOH Intelligence is a Python desktop application for sorting agency campaign photography locally. Import a campaign folder, review the automated selections and their component scores, and export original files grouped by OOH format. Once installed, normal operation has no account, uploads, APIs, telemetry, or model downloads.
 
-## Launch the portable Windows package
-
-Extract the complete ZIP and double-click `App.exe` or `Launch_V01.bat` beside the `Files` directory. This x64 package includes the Windows Python runtime, dependencies, and AI models. See `START_HERE.txt` for the portable package instructions. The source-development instructions below describe the separate source archive.
-
 ## Install and launch on Windows
 
 Use 64-bit Windows 10 or 11 and [64-bit Python 3.12](https://www.python.org/downloads/windows/) with the Python launcher. Extract the source ZIP to a writable local folder. Start with a short folder path, such as `C:\OOH`.
@@ -35,7 +31,7 @@ On a Windows x64 PC with the app installed and models ready, run `build_windows.
 ## Analyze a campaign
 
 1. Browse for a folder or drop it into **Import**. Images in nested folders are included. JPG, PNG, WebP, BMP, TIFF, and HEIC/HEIF are supported with the included decoders. For multi-frame files, the first frame is analyzed.
-2. Optionally supply a separate reference artwork folder. Exact byte or decoded image matches are treated as artwork. Where a placement is localized, the detail view can show its highest CLIP cosine similarity against up to 128 references. That value indicates visual resemblance.
+2. Optionally supply a separate reference artwork folder. With references supplied, the app verifies the specific creative by aligning local image features across the artwork. Exact copies are treated as artwork. The app exports the highest-scoring qualifying execution per verified creative. Close variants, heavy obstructions, and very small placements can remain unverified.
 3. Choose an output destination and select **Analyze & Select**. The default quality threshold is 75/100. Automatic export is enabled by default. Pause and cancel take effect at a checkpoint after the current operation.
 4. Review **Overview**, **Gallery**, and **Export**. Double-click a gallery card to inspect the source preview, estimated surface, contextual detections, and scoring breakdown. Change the threshold, scoring weights, aliases, report type, or theme in **Settings** and run analysis again to apply analysis changes.
 5. **Export** shows the chosen destination and group sizes. Outputs use `Best_OOH_Executions_YYYY-MM-DD_HH-MM-SS` with a collision suffix if needed. A requested analysis report sits beside the format folders. If zero photos qualify, the app creates no output folder.
@@ -56,7 +52,7 @@ A clearly named folder or file containing a suffix such as `12x4m` can supply a 
 
 The pipeline scans and hashes eligible input paths, checks for exact copies, reads or computes per-image measurements, finds similar frames, and decides eligibility. CLIP requires a sufficiently supported documentary execution class and a plausible localized surface before scoring. The classifier compares configurable format prompts with limited weighting for agency aliases. Numeric evidence indicates a relative model margin, expressed as a 0–100 index. Scores and format evidence gates are configurable decision rules.
 
-Surface proposals come from contours and opposing edges. A perspective transform is used for crop scoring. Sharpness emphasizes global detail, visibility uses placement detail and edge clipping, composition uses framing and perspective, and prominence measures placement footprint. Lighting uses placement exposure. Object overlap and presentation cues are used only when sufficient evidence is available. Contextual object detections contained almost entirely within the display region are removed to reduce false counts from printed or displayed content. The app verifies copied files by SHA-256 before finalizing the output.
+Surface proposals come from contours and opposing edges. A perspective transform is used for crop scoring. Sharpness emphasizes global detail, visibility uses placement detail and edge clipping, composition uses framing and perspective, and prominence measures placement footprint. Lighting uses placement exposure. Object overlap and presentation cues are used only when sufficient evidence is available. Contextual object detections contained almost entirely within the display region are removed to reduce false counts from printed or displayed content. The app verifies the SHA-256 of the bytes it copies and writes directly into a uniquely reserved output folder.
 
 ```text
 OOH_Intelligence/

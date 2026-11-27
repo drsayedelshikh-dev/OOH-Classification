@@ -146,7 +146,10 @@ class Detail(QDialog):
             "Approx. surface ratio": f"{row['ratio']}:1" if row.get("ratio") else None,
             "Dimensions": f"{size[0]} × {size[1]} px" if size else None, "Scene light": row.get("light"),
             "Visible objects": ", ".join(f"{k} ({v})" for k, v in (row.get("object_counts") or {}).items()),
-            "Reference similarity": row.get("reference_similarity"),
+            "Reference artwork": row.get("reference_name"),
+            "Reference verification": row.get("reference_status"),
+            "Reference alignment": f"{row['reference_agreement']:.0%} of detailed regions" if
+                row.get("reference_agreement") is not None else None,
         }
         for label, value in fields.items():
             if value is not None and value != "":
