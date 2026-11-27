@@ -1,0 +1,11 @@
+The portable application uses dynamically linked Qt and PySide6 6.8.3 libraries.
+Recipients can inspect and independently replace the Qt and PySide6 libraries
+stored under Files/Runtime/Lib/site-packages. See LGPL-3.0-only.txt and
+GPL-3.0-only.txt for the applicable license texts.
+
+PySide6 and Shiboken source:
+https://code.qt.io/cgit/pyside/pyside-setup.git/tag/?h=v6.8.3
+https://download.qt.io/official_releases/QtForPython/
+
+Qt 6.8.3 source:
+https://download.qt.io/official_releases/qt/6.8/6.8.3/submodules/
