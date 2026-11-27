@@ -10,3 +10,10 @@ The archive includes Windows setup and build scripts, offline model setup instru
 
 - [Download the full Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v02-windows-x64).
 - [Download the compact V01-to-V02 update](https://raw.githubusercontent.com/drsayedelshikh-dev/OOH-Classification/main/OOH_Intelligence_V02_Update.zip). Close the app, extract the update into your existing portable folder, and allow replacement of matching files. Launch with `App.exe` or `Launch_V02.bat`.
+
+## Portable Windows V03
+
+- [Download the full Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v03-windows-x64).
+- [Download the compact V02-to-V03 update](https://raw.githubusercontent.com/drsayedelshikh-dev/OOH-Classification/main/OOH_Intelligence_V03_Update.zip). Close the app, extract the update into your existing V02 folder, and replace matching files. Launch with `App.exe` or `Launch_V03.bat`.
+
+V03 exports selected HEIC/HEIF photos as JPEG by default. Choose PNG under **Settings → HEIC export format**.
