@@ -1,0 +1,18 @@
+OOH Intelligence V01
+Portable package for Windows 10 and 11, x64.
+
+Extract the complete ZIP to a local folder. Open App.exe or Launch_V01.bat.
+Keep the Files folder beside both launchers. It includes the Windows Python
+runtime, dependencies, and local AI models.
+
+In the app, choose the agency execution photos as your campaign input folder.
+If you have the original campaign designs, save them in a separate local
+folder and choose it under Reference artwork (optional).
+
+If startup fails, look for startup.log in %LOCALAPPDATA%\OOH Intelligence.
+Windows may identify the executable as an unsigned app. Use only the download
+from the GitHub repository you expect. See TROUBLESHOOTING.md for additional help.
+
+Bundled Python and third-party licenses are under Runtime and its
+Lib\site-packages distribution metadata. Qt libraries remain separate.
+The application source is included in this Files folder.
