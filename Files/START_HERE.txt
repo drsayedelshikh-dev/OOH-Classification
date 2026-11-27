@@ -1,7 +1,7 @@
-OOH Intelligence V02
+OOH Intelligence V03
 Portable package for Windows 10 and 11, x64.
 
-Extract the complete ZIP to a local folder. Open App.exe or Launch_V02.bat.
+Extract the complete ZIP to a local folder. Open App.exe or Launch_V03.bat.
 Keep the Files folder beside both launchers. It includes the Windows Python
 runtime, dependencies, and local AI models.
 
@@ -17,5 +17,9 @@ Bundled Python and third-party licenses are under Runtime and its
 Lib\site-packages distribution metadata. Qt libraries remain separate.
 The application source is included in this Files folder.
 
-When you supply a Reference artwork folder, V02 exports the highest-scoring
+When you supply a Reference artwork folder, V03 exports the highest-scoring
 qualifying photo per verified artwork. Run a new analysis after updating.
+
+V03 automatically exports selected HEIC/HEIF photos as JPEG. To choose PNG,
+open Settings, change HEIC export format, and save. Original files stay in
+place. Existing compatible formats are still copied as original bytes.

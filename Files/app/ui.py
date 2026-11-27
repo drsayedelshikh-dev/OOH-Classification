@@ -129,7 +129,7 @@ class Worker(QObject):
             if self.rows is not None or self.settings.auto_export:
                 try:
                     output = export(self.root, self.destination, rows, self.settings.report,
-                                    self.control, self.update.emit)
+                                    self.control, self.update.emit, heic_format=self.settings.heic_export)
                 except Cancelled:
                     self.finished.emit(rows, notes, None, "Export cancelled. Analysis results are available.")
                     return
@@ -390,10 +390,11 @@ class Window(QMainWindow):
             "sensitivity": spin(s.sensitivity, 16), "traffic": spin(s.traffic, 200),
             "auto_export": QCheckBox("Export automatically when analysis finishes"),
             "gpu": QCheckBox("Prefer an installed GPU provider"),
-            "report": dropdown(["None", "JSON", "CSV"]), "theme": dropdown(["Dark", "Light"]),
+            "report": dropdown(["None", "JSON", "CSV"]),
+            "heic_export": dropdown(["JPEG", "PNG"]), "theme": dropdown(["Dark", "Light"]),
         }
         names = ("Quality threshold", "Format evidence gate", "Similarity sensitivity", "Context weight multiplier (%)",
-                 "Automatic export", "Accelerator", "Analysis report", "Color theme")
+                 "Automatic export", "Accelerator", "Analysis report", "HEIC export format", "Color theme")
         for key, text in zip(self.controls, names):
             widget = self.controls[key]
             if isinstance(widget, QCheckBox):

@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 try:
     from pillow_heif import register_heif_opener
     register_heif_opener()
-    HEIF = {".heic", ".heif"}
+    HEIF = {".heic", ".heif", ".hif"}
 except ImportError:
     HEIF = set()
 

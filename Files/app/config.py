@@ -42,6 +42,7 @@ class Settings:
     auto_export: bool = True
     gpu: bool = False
     report: str = "JSON"
+    heic_export: str = "JPEG"
     theme: str = "Dark"
     output: str = ""
     weights: dict = field(default_factory=lambda: WEIGHTS.copy())
@@ -62,6 +63,8 @@ class Settings:
             for k, v in self.formats.items()
         ):
             raise ValueError("Each format needs a name and at least one alias or visual description.")
+        if self.heic_export not in ("JPEG", "PNG"):
+            raise ValueError("Choose JPEG or PNG for HEIC export.")
         if self.report not in ("None", "JSON", "CSV") or self.theme not in ("Dark", "Light"):
             raise ValueError("Choose a supported report and theme.")
         if any(type(v) is not bool for v in (self.auto_export, self.gpu)) or not isinstance(self.output, str):
