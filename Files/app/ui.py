@@ -20,6 +20,7 @@ from .config import DATA, MEMORY_PROFILES, MODELS, MODES, ORGANIZATIONS, ROOT, W
 from .exporter import export, export_plan
 from .gallery import CardDelegate, Detail, GalleryModel
 from .imaging import EXTENSIONS, discover
+from .orientation import display_orientation
 from .pipeline import Cancelled, Control, analyze
 from .storage import Store
 from .theme import palette, stylesheet
@@ -296,7 +297,7 @@ class Window(QMainWindow):
         self.import_pool = QThreadPool(self)
         self.import_pool.setMaxThreadCount(2)
         self.nav = {}
-        self.setWindowTitle("OOH Intelligence 2.0.1")
+        self.setWindowTitle("OOH Intelligence 2.0.2")
         assets = Path(getattr(sys, "_MEIPASS", ROOT.parent)) / "assets"
         self.setWindowIcon(QIcon(str(assets / "ooh.ico")))
         self.setMinimumSize(950, 680)
@@ -315,7 +316,7 @@ class Window(QMainWindow):
         mark.setFixedSize(59, 44)
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
         side.addWidget(mark)
-        side.addWidget(label("Intelligence 2.0.1", "brand"))
+        side.addWidget(label("Intelligence 2.0.2", "brand"))
         side.addSpacing(27)
         self.pages = QStackedWidget()
         self.navigation = QButtonGroup(self)
@@ -506,6 +507,7 @@ class Window(QMainWindow):
 
     def gallery(self, layout):
         self.format_filter = dropdown(["All formats"])
+        self.orientation_filter = dropdown(["All orientations", "Vertical", "Horizontal", "Uncertain"])
         self.status_filter = dropdown(["All decisions", "Selected", "Rejected", "Uncertain", "Duplicate",
                                        "Artwork", "Mockup", "Other image", "Error", "Similar photos"])
         self.traffic_filter = dropdown(["All traffic", "Visible vehicles", "Zero detected", "Unavailable"])
@@ -521,11 +523,12 @@ class Window(QMainWindow):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Find a filename")
         filters = QGridLayout()
-        widgets = (self.artwork_filter, self.campaign_filter, self.format_filter, self.status_filter,
-                   self.match_filter, self.traffic_filter, self.light_filter, self.cluster_filter,
-                   self.order, self.search, self.low_score, self.high_score, self.min_match)
-        controls = ("Artwork", "Campaign", "OOH format", "Decision", "Artwork status", "Road activity",
-                    "Light", "Duplicate cluster", "Sort", "Filename", "Min. quality", "Max. quality", "Min. match")
+        widgets = (self.artwork_filter, self.campaign_filter, self.format_filter, self.orientation_filter,
+                   self.status_filter, self.match_filter, self.traffic_filter, self.light_filter,
+                   self.cluster_filter, self.order, self.search, self.low_score, self.high_score, self.min_match)
+        controls = ("Artwork", "Campaign", "OOH format", "Display orientation", "Decision", "Artwork status",
+                    "Road activity", "Light", "Duplicate cluster", "Sort", "Filename", "Min. quality",
+                    "Max. quality", "Min. match")
         for i, widget in enumerate(widgets):
             cell = QVBoxLayout()
             cell.addWidget(label(controls[i], "muted"))
@@ -534,7 +537,7 @@ class Window(QMainWindow):
         for column in range(5):
             filters.setColumnStretch(column, 1)
         layout.addLayout(filters)
-        for combo in widgets[:9]:
+        for combo in widgets[:10]:
             combo.currentTextChanged.connect(self.filter_gallery)
         self.search.textChanged.connect(self.filter_gallery)
         self.low_score.valueChanged.connect(self.filter_gallery)
@@ -736,7 +739,7 @@ class Window(QMainWindow):
             return
         identity, format_name = target
         for combo in (self.status_filter, self.traffic_filter, self.light_filter, self.match_filter,
-                      self.campaign_filter, self.cluster_filter):
+                      self.campaign_filter, self.cluster_filter, self.orientation_filter):
             combo.setCurrentIndex(0)
         self.search.clear()
         self.low_score.setValue(0)
@@ -756,7 +759,7 @@ class Window(QMainWindow):
         self.export_organization = dropdown(ORGANIZATIONS)
         self.export_organization.setCurrentText(self.settings.organization)
         self.export_organization.currentTextChanged.connect(self.refresh_export_plan)
-        form.addRow("Folder organization", self.export_organization)
+        form.addRow("Export subfolders", self.export_organization)
         group.addLayout(form)
         self.export_summary = label("", "muted")
         self.export_summary.setWordWrap(True)
@@ -1177,8 +1180,15 @@ class Window(QMainWindow):
     def refresh_export_plan(self):
         plan = self.current_export_plan()
         groups = Counter(str(group) for _, group in plan)
-        self.export_summary.setText(f"{len(plan):,} file exports · {len(groups):,} destination folders"
-                                    f" · HEIC export {self.settings.heic_export}")
+        summary = (f"{len(plan):,} file exports · {len(groups):,} destination folders"
+                   f" · HEIC export {self.settings.heic_export}")
+        if plan:
+            orientations = Counter(group.parts[0] for _, group in plan)
+            counts = [f"{orientations['Vertical']:,} Vertical", f"{orientations['Horizontal']:,} Horizontal"]
+            if orientations["Uncertain_Orientation"]:
+                counts.append(f"{orientations['Uncertain_Orientation']:,} Uncertain orientation")
+            summary += "\n" + " · ".join(counts)
+        self.export_summary.setText(summary)
         self.export_tree.clear()
         for group, count in sorted(groups.items()):
             self.export_tree.addItem(f"{group}    ·    {count:,} images")
@@ -1191,6 +1201,7 @@ class Window(QMainWindow):
 
     def filter_gallery(self):
         formats = self.format_filter.currentText()
+        orientation = self.orientation_filter.currentText()
         status = self.status_filter.currentText()
         traffic = self.traffic_filter.currentText()
         light = self.light_filter.currentText()
@@ -1214,6 +1225,7 @@ class Window(QMainWindow):
                     and (not clustered or row.get("duplicate_cluster") or row.get("similar_to"))
                     and (cluster is None or cluster == str(row.get("duplicate_cluster")))
                     and (formats == "All formats" or formats == (row.get("format") or "Unclassified"))
+                    and (orientation == "All orientations" or orientation == (display_orientation(row) or "Uncertain"))
                     and (status == "All decisions" or status == row["status"]
                          or (status == "Similar photos" and row.get("similar_to")))
                     and ((low == 0 and high == 100) or (score is not None and low <= score <= high))

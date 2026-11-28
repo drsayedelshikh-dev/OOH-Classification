@@ -12,8 +12,9 @@ WEIGHTS = dict(zip(("Sharpness", "Visibility", "Composition", "Context",
                     "Lighting", "Prominence", "Obstruction", "Presentation"),
                    (20, 25, 10, 20, 5, 10, 5, 5)))
 MODES = ("Fast", "Balanced", "Deep Analysis")
+LEGACY_CAMPAIGN_FORMAT_SIZE = "Campaign → OOH Format → Relevant Size"
 ORGANIZATIONS = ("Campaign → Artwork → OOH Format", "Artwork → OOH Format",
-                 "OOH Format → Artwork", "Campaign → OOH Format → Relevant Size", "OOH Format only")
+                 "OOH Format → Artwork", "Campaign → OOH Format", "OOH Format only", "Orientation only")
 MEMORY_PROFILES = ("Auto", "Low", "Standard")
 DEFAULT_HEIC_EXPORT = "JPEG"
 SETTINGS_VERSION = 2
@@ -101,6 +102,8 @@ class Settings:
             if version is None and values.get("heic_export") == "Original":
                 # 2.0 saved Original by default. Restore the agreed JPEG behavior.
                 values["heic_export"] = DEFAULT_HEIC_EXPORT
+            if values.get("organization") == LEGACY_CAMPAIGN_FORMAT_SIZE:
+                values["organization"] = "Campaign → OOH Format"
             return cls(**values).validate()
         except FileNotFoundError:
             return cls()

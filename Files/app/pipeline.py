@@ -21,7 +21,7 @@ from .imaging import EXTENSIONS, discover, file_digest, load, perceptual
 from .models import Models
 from .references import ARTWORK_CACHE_VERSION, CampaignMatcher, Reference, artwork
 
-ANALYSIS_VERSION = 20
+ANALYSIS_VERSION = 21
 FEATURE_VERSION = 20
 
 
@@ -188,7 +188,8 @@ def save_thumbnail(image, path):
 def copy_duplicate(row, previous, reason):
     row.update({k: previous.get(k) for k in (
         "thumbnail", "type", "format", "dimensions", "confidence", "region", "size", "ratio", "light",
-        "reference_id", "reference_name", "reference_path", "reference_status", "reference_score")})
+        "reference_id", "reference_name", "reference_path", "reference_status", "reference_score",
+        "display_orientation", "orientation_basis", "display_face_count", "artwork_aspect_ratio")})
     row.update(status="Duplicate", score=None, duplicate_of=previous.get("duplicate_of") or previous["path"],
                duplicate_cluster=previous.setdefault("duplicate_cluster", previous["digest"][:16]),
                reason=f"{reason}. An equivalent source is already represented.")

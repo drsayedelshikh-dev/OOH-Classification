@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from .references import locate
+from .orientation import paired_faces, single_face
 from .imaging import area, intersection, proposals
 from .models import LIGHT_PROMPTS, REGION_PROMPTS, SCENE_PROMPTS, TYPE_GROUPS, TYPE_PROMPTS, VEHICLES, evidence
 
@@ -180,13 +181,50 @@ def context(objects, box, scene, fmt, details=None):
 
 def match_details(match):
     reference = match.reference
+    _, region, ratio, perspective, _ = match.candidate
+    artwork_ratio = getattr(reference, "aspect_ratio", None)
+    orientation, basis = single_face(region, ratio, perspective, artwork_ratio=artwork_ratio,
+                                     visible_share=match.evidence.get("visible_share"))
     return dict(reference_id=reference.identity, reference_name=reference.name,
                 reference_path=str(reference.path) if getattr(reference, "path", None) else None,
                 reference_inliers=match.inliers, reference_agreement=round(match.agreement, 3),
                 reference_score=match.score, reference_status="Confirmed match",
-                artwork_aspect_ratio=getattr(reference, "aspect_ratio", None),
+                artwork_aspect_ratio=artwork_ratio, ratio=round(ratio, 2),
+                display_orientation=orientation, orientation_basis=basis, display_face_count=1,
                 reference_evidence=match.evidence, reference_points=match.evidence.get("reference_points"),
-                region=match.candidate[1])
+                region=region)
+
+
+def display_faces(image, candidate, result, models, references, other_candidates, profile, checkpoint):
+    """Find a plausible companion only when it can clarify the primary orientation."""
+    _, region, ratio, perspective, _ = candidate
+    orientation, basis = single_face(region, ratio, perspective, artwork_ratio=result.get("artwork_aspect_ratio"),
+                                     visible_share=(result.get("reference_evidence") or {}).get("visible_share"))
+    if orientation == "Vertical" or not .70 <= ratio <= 1.65:
+        return orientation, basis, 1
+    companions = result.get("additional_matches", ())
+    with timed(profile, "Advertisement localization"):
+        matching_faces = [match for match in companions if paired_faces(region, match["region"], image.size)]
+        paired = matching_faces or (references is None and
+                                    any(paired_faces(region, proposed[1], image.size) for proposed in other_candidates))
+        if paired:
+            basis = "Two neighboring advertising faces form a folded horizontal fixture."
+            for match in matching_faces:
+                match.update(display_orientation="Horizontal", orientation_basis=basis, display_face_count=2)
+            return "Horizontal", basis, 2
+        if references is None or orientation is not None or result.get("scene") not in ("Roadside", "Uncertain"):
+            return orientation, basis, 1
+        # Verified reference mode normally skips generic localization. A near-square
+        # roadside face can warrant one targeted search for a second panel.
+        candidates = [c for c in proposals(image, limit=12) if paired_faces(region, c[1], image.size)][:3]
+    if candidates:
+        checkpoint()
+        with timed(profile, "AI inference"):
+            scores = models.images([c[-1] for c in candidates]) @ models.texts(REGION_PROMPTS).T
+        if np.any((scores[:, 0] >= .20) & ((scores[:, 0]-scores[:, 1]) >= .018)):
+            return "Horizontal", "Two neighboring advertising faces form a folded horizontal fixture.", 2
+    return orientation, basis, 1
+
 
 
 def evaluate(image, dimensions, hint, models, settings, references, reference_exact,
@@ -261,6 +299,7 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
     if index:
         result["reason"] = f"The visual model favors {TYPES[index].lower()} over documentary execution."
         return result
+    other_candidates = ()
     if references is None:
         mode = getattr(settings, "mode", "Balanced")
         candidate_limit = {"Fast": 6, "Balanced": 12, "Deep Analysis": 16}.get(mode, 12)
@@ -279,6 +318,8 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
                 result["reason"] = "Likely execution photo. The estimated placement lacked sufficient visual evidence."
                 return result
             candidate, crop_vector = candidates[candidate_index], vectors[candidate_index]
+            other_candidates = [entry for i, entry in enumerate(candidates)
+                                if i != candidate_index and margins[i] >= .018 and region_scores[i, 0] >= .20]
     box, quad, ratio, perspective, crop = candidate
     checkpoint()
     with timed(profile, "OOH classification"):
@@ -290,6 +331,9 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
                       scene=("Roadside", "Pedestrian", "Indoor", "Close-up")[scene] if scene_ok else "Uncertain",
                       display=("Digital", "Static")[display_idx] if display_ok else "Unknown",
                       display_confidence=display_strength)
+    orientation, orientation_basis, face_count = display_faces(
+        image, candidate, result, models, references, other_candidates, profile, checkpoint)
+    result.update(display_orientation=orientation, orientation_basis=orientation_basis, display_face_count=face_count)
     with timed(profile, "Traffic detection"):
         if "objects" not in features:
             features["objects"] = models.objects(image)

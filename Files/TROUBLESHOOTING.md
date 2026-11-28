@@ -25,3 +25,5 @@ Models are never downloaded during normal use. A recent run can be reopened from
 - Version 2.0.1 exports HEIC and HEIF as JPEG by default. Open a saved 2.0 analysis and export again to get compatible copies. **Original** retains exact source bytes. JPEG and PNG are encoded export copies.
 - If export cannot create a directory, select a writable destination. Campaign and artwork organization settings can shorten deep output paths.
 - The standard portable runtime supports CPU processing. The app can detect a compatible CUDA or DirectML provider from an appropriately configured source installation.
+
+- **Uncertain_Orientation** means no clear vertical or horizontal placement was available. Rerun a saved analysis from an older version when a photo contains two angled faces. Variant folder names such as Landscape and Portrait are replaced by the display orientation folders.

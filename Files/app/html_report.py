@@ -111,7 +111,7 @@ a{color:#0c657b}
     _coverage(stream, rows, statistics, control)
     stream.write("<h2>Execution and matching decisions</h2>")
     _open_table(stream, ("Photograph", "Reference artwork", "Match status", "Match score", "Quality",
-                         "OOH format", "Visible traffic", "Decision", "Output"))
+                         "OOH format", "Display orientation", "Visible traffic", "Decision", "Output"))
     for row in rows:
         control.check()
         files = row.get("exported_files") or ()
@@ -124,6 +124,7 @@ a{color:#0c657b}
         _row(stream, [
             photo_cell, _display(row.get("reference_name")), _display(row.get("reference_status")),
             _display(row.get("reference_score")), _display(row.get("score")), _display(row.get("format")),
+            _display(row.get("display_orientation") or "Uncertain"),
             _display(row.get("traffic")), _display(row.get("status")) + "<br>" + _display(row.get("reason")),
             outputs,
         ])

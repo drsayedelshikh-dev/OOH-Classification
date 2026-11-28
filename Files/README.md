@@ -1,13 +1,13 @@
-# OOH Intelligence 2.0.1
+# OOH Intelligence 2.0.2
 **Smarter Outdoor Execution Selection**
 
 OOH Intelligence is a Python desktop application for sorting agency campaign photography locally. Import a campaign folder, review the automated selections and their component scores, and export original files grouped by OOH format. Once installed, normal operation has no account, uploads, APIs, telemetry, or model downloads.
 
 ## Portable launch on Windows
 
-On 64-bit Windows 10 or 11, extract the complete portable ZIP. Double-click **App.exe** or **Launch_V2_0_1.bat**. Keep the **Files** folder beside both launchers. The portable package includes Python, its dependencies, and the AI models. It works offline after extraction.
+On 64-bit Windows 10 or 11, extract the complete portable ZIP. Double-click **App.exe** or **Launch_V2_0_2.bat**. Keep the **Files** folder beside both launchers. The portable package includes Python, its dependencies, and the AI models. It works offline after extraction.
 
-To update V04, close the app and copy the compact update's **Files** folder and **Launch_V2_0_1.bat** into the existing V04 directory. Allow replacement of matching files. The settings and history are stored in the Windows user profile and are reused. The compact 2.0-to-2.0.1 update can be applied to an existing 2.0 folder in the same way. Older reference scores and execution measurements use a previous recognition policy, so run a new analysis to use 2.0 verification.
+To upgrade, extract the full 2.0.2 ZIP to a new folder and open its launcher. The app uses the existing Windows settings and analysis history. Start a new analysis to detect paired advertising faces in photos processed with older versions.
 
 ## Install and launch from source on Windows
 
@@ -40,11 +40,11 @@ On a Windows x64 PC with the app installed and models ready, run `build_windows.
 2. Use **Reference Artworks** to add one artwork, several files, or a folder. With references supplied, export requires confirmed verification of the specific creative and a separate qualifying execution score. Exact copies of the creative are identified as artwork. All qualifying distinct photos export by default. Close variants, heavy obstructions, and very small placements can remain uncertain.
 3. Choose an output destination and select **Analyze & Select**. The default quality threshold is 75/100. Automatic export is enabled by default. Pause and cancel take effect at a checkpoint after the current operation.
 4. Review **Overview**, **Coverage**, **Gallery**, **Performance**, and **Export**. Double-click a gallery card to compare the reference, original photograph, detected surface, and perspective-corrected preview. Use filters to review uncertain or unrelated photos. Change the quality threshold and rerun selection to reuse measurements. Advanced settings support local feedback, processing modes, export organization, optional reports, and cache management.
-5. **Export** shows the chosen destination and group sizes. Outputs use `Best_OOH_Executions_YYYY-MM-DD_HH-MM-SS` with a collision suffix if needed. A requested analysis report sits beside the format folders. When zero photos qualify, an enabled HTML report can still summarize the campaign without copying any photos.
+5. **Export** shows the chosen destination and group sizes. The first folders are **Vertical**, **Horizontal**, or **Uncertain_Orientation**, based on the advertising placement inside the photo. Select **Orientation only** to skip the optional campaign, artwork, or format subfolders. Outputs use `Best_OOH_Executions_YYYY-MM-DD_HH-MM-SS` with a collision suffix if needed. A requested analysis report sits beside the format folders. When zero photos qualify, an enabled HTML report can still summarize the campaign without copying any photos.
 
 The score bands are Outstanding (90–100), Excellent (80 to below 90), Good (75 to below 80), Average (60 to below 75), and Poor (below 60). Settings weights are proportionally normalized across the available criteria. Traffic importance is a separate multiplier for context. Traffic is detected visual context in the photo. Context scoring recognizes roadside, pedestrian, and interior scenes. Similar photos are marked for review and retained if eligible. Identical bytes or identical oriented RGB pixels get one representative, selected deterministically by scan order. Input files stay in place. Selected HEIC and HEIF photos export as JPEG by default. Old 2.0 settings with the Original HEIC option switch to JPEG after installing 2.0.1. Existing PNG settings are preserved. You can explicitly choose PNG or Original in Settings. Other formats are exported as verified original-byte copies.
 
-A clearly named folder or file containing a suffix such as `12x4m` can supply a physical group label. The app reports that value as supplied information. Proportions are estimated from an inferred region and only used when its geometry supports sizing. The exporter creates size subgroups when a format contains more than one trusted size group.
+A clearly named folder or file containing a suffix such as `12x4m` can supply a physical group label. The app reports that value as supplied information. Proportions are estimated from an inferred region and only used when its geometry supports sizing. The exporter uses placement orientation for its primary folders. A tall mall display stays Vertical in a wide photo. A pair of adjacent faces on one broad advertising structure can be Horizontal even when each face is foreshortened. Run a new analysis to detect paired faces in earlier photos.
 
 ## Desktop screenshots
 

@@ -1,7 +1,7 @@
-OOH Intelligence 2.0.1
+OOH Intelligence 2.0.2
 Portable package for 64-bit Windows 10 and 11.
 
-Extract the complete archive to a local folder. Open App.exe or Launch_V2_0_1.bat.
+Extract the complete archive to a local folder. Open App.exe or Launch_V2_0_2.bat.
 Both require the Files folder beside them. It includes Python, dependencies,
 and the offline CLIP and YOLOX models.
 
@@ -20,3 +20,9 @@ for implementation notes. If startup fails, look for startup.log in
 
 Bundled Python and third-party notices are under Notices, Runtime, and its
 Lib\site-packages distribution metadata. Qt libraries remain separate.
+
+In 2.0.2, export folders start with Vertical or Horizontal based on the detected
+advertising placement. Uncertain_Orientation is used when placement geometry
+does not support either label. Choose Orientation only under Export subfolders
+to skip campaign or format subfolders. Run a new analysis to detect angled
+paired-face boards from previous sessions.

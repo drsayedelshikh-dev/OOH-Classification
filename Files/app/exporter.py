@@ -14,13 +14,16 @@ import stat
 
 from PIL import Image, ImageOps
 
-from .config import DEFAULT_HEIC_EXPORT, ORGANIZATIONS
+from .config import DEFAULT_HEIC_EXPORT, LEGACY_CAMPAIGN_FORMAT_SIZE, ORGANIZATIONS
 from .html_report import write_campaign_report
 from .imaging import OUTPUT_PREFIX
+from .orientation import display_orientation
 
 
 ORGANIZATION_MODES = ORGANIZATIONS
-CAMPAIGN_ARTWORK_FORMAT, ARTWORK_FORMAT, FORMAT_ARTWORK, CAMPAIGN_FORMAT_SIZE, FORMAT_ONLY = ORGANIZATION_MODES
+(CAMPAIGN_ARTWORK_FORMAT, ARTWORK_FORMAT, FORMAT_ARTWORK, CAMPAIGN_FORMAT,
+ FORMAT_ONLY, ORIENTATION_ONLY) = ORGANIZATION_MODES
+CAMPAIGN_FORMAT_SIZE = CAMPAIGN_FORMAT
 HEIC_EXTENSIONS = {".heic", ".heif", ".hif"}
 CONFIRMED = "Confirmed match"
 _REPORT_FILENAMES = {"JSON": "analysis.json", "CSV": "analysis.csv", "HTML": "campaign_report.html"}
@@ -52,6 +55,8 @@ def _artwork_match(data):
 
 def export_plan(rows, *, organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="",
                 reference_required=False, multi_artwork=False):
+    if organization == LEGACY_CAMPAIGN_FORMAT_SIZE:
+        organization = CAMPAIGN_FORMAT
     if organization not in ORGANIZATION_MODES:
         raise ValueError("Choose a supported export organization.")
     rows = list(rows)
@@ -75,41 +80,40 @@ def export_plan(rows, *, organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="",
     artwork_folders = strict and organization in (CAMPAIGN_ARTWORK_FORMAT, ARTWORK_FORMAT, FORMAT_ARTWORK)
     for fmt, selected in sorted(grouped.items()):
         format_folder = _folder_component(fmt, names)
-        sizes = {row.get("size") for row in selected if row.get("size")}
         for row in selected:
-            size = row.get("size")
-            size_folder = safe_name(size.replace(" ", "_")) if size else None
-            if not strict:
-                group = Path(format_folder)
-                if size_folder and len(sizes) > 1:
-                    group /= size_folder
-                yield row, group
-            elif not artwork_folders:
-                group = Path(format_folder)
-                if organization == CAMPAIGN_FORMAT_SIZE:
-                    group = Path(campaign) / group
-                    if size_folder:
-                        group /= size_folder
-                yield row, group
-            else:
-                matches = [row]
-                if multi_artwork:
-                    matches.extend(match for match in row.get("additional_matches") or () if _artwork_match(match))
-                used_artworks = set()
-                for match in matches:
-                    artwork_id = match["reference_id"]
-                    if artwork_id in used_artworks:
-                        continue
-                    used_artworks.add(artwork_id)
-                    artwork_folder = _folder_component(Path(match["reference_name"]).stem, artwork_names, artwork_id)
-                    group = Path(artwork_folder) / format_folder
-                    if organization == FORMAT_ARTWORK:
-                        group = Path(format_folder) / artwork_folder
-                    elif organization == CAMPAIGN_ARTWORK_FORMAT:
-                        group = Path(campaign) / group
-                        if size_folder:
-                            group /= size_folder
+            if not artwork_folders:
+                group = _orientation_folder(row)
+                if organization == ORIENTATION_ONLY:
                     yield row, group
+                    continue
+                if organization == CAMPAIGN_FORMAT:
+                    group /= campaign
+                yield row, group / format_folder
+                continue
+
+            matches = [row]
+            if multi_artwork:
+                matches.extend(match for match in row.get("additional_matches") or () if _artwork_match(match))
+            used_artworks = set()
+            for match in matches:
+                artwork_id = match["reference_id"]
+                if artwork_id in used_artworks:
+                    continue
+                used_artworks.add(artwork_id)
+                artwork_folder = _folder_component(Path(match["reference_name"]).stem, artwork_names, artwork_id)
+                # Secondary regions are normalized in the same photograph.
+                evidence = match if match is row else {"dimensions": row.get("dimensions"), **match}
+                group = _orientation_folder(evidence)
+                if organization == FORMAT_ARTWORK:
+                    yield row, group / format_folder / artwork_folder
+                else:
+                    if organization == CAMPAIGN_ARTWORK_FORMAT:
+                        group /= campaign
+                    yield row, group / artwork_folder / format_folder
+
+
+def _orientation_folder(row):
+    return Path(display_orientation(row) or "Uncertain_Orientation")
 
 
 def export(root, destination, rows, report, control, progress, *, heic_format=DEFAULT_HEIC_EXPORT,
@@ -217,7 +221,8 @@ def _write_report(destination, rows, report, exported_paths, statistics, control
     report_rows = []
     for row in rows:
         paths = exported_paths.get(row["path"], [])
-        report_rows.append(dict(row, exported_file=paths[0] if paths else None, exported_files=paths))
+        report_rows.append(dict(row, display_orientation=display_orientation(row),
+                                exported_file=paths[0] if paths else None, exported_files=paths))
     try:
         with partial.open("x", encoding="utf-8-sig" if report == "CSV" else "utf-8", newline="") as stream:
             if report == "JSON":
@@ -225,7 +230,8 @@ def _write_report(destination, rows, report, exported_paths, statistics, control
             elif report == "CSV":
                 fields = (
                     "path name status type format score confidence traffic dimensions reference_name "
-                    "reference_status reference_score reference_inliers reference_agreement exported_file exported_files reason"
+                    "reference_status reference_score reference_inliers reference_agreement display_orientation orientation_basis "
+                    "exported_file exported_files reason"
                 ).split()
                 writer = csv.DictWriter(stream, fields, extrasaction="ignore")
                 writer.writeheader()

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QHBoxLayout, QLa
 from PIL.ImageQt import ImageQt
 
 from .imaging import load
+from .orientation import display_orientation
 
 
 class GalleryModel(QAbstractListModel):
@@ -33,7 +34,8 @@ class GalleryModel(QAbstractListModel):
             if role == Qt.ItemDataRole.UserRole:
                 return row
             if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole):
-                return f"{row['name']}, {row['status']}, {row.get('format', 'Unclassified')}"
+                orientation = display_orientation(row) or "Uncertain display orientation"
+                return f"{row['name']}, {row['status']}, {row.get('format', 'Unclassified')}, {orientation}"
             if role == Qt.ItemDataRole.ToolTipRole:
                 return row["reason"]
         return None
@@ -106,9 +108,9 @@ class CardDelegate(QStyledItemDelegate):
         painter.setFont(font)
         painter.setPen(QColor(p["muted"]))
         fmt = row.get("format") or "Unclassified"
-        confidence = row.get("confidence")
+        orientation = display_orientation(row) or "Uncertain orientation"
         painter.drawText(x+10, y+185, painter.fontMetrics().elidedText(
-            fmt + (f" · {confidence}/100" if confidence is not None else ""), Qt.TextElideMode.ElideRight, rect.width()-20))
+            f"{orientation} · {fmt}", Qt.TextElideMode.ElideRight, rect.width()-20))
         width, height = row.get("dimensions") or (0, 0)
         metrics = f"{width} × {height}" if width else "Dimensions unavailable"
         if row.get("traffic") is not None:
@@ -230,7 +232,9 @@ class Detail(QDialog):
             "Image type": row.get("type"), "OOH format": row.get("format"),
             "Format evidence": f"{row['confidence']}/100" if row.get("confidence") is not None else "Unavailable",
             "Display": row.get("display"), "Structure": row.get("structure"),
-            "Surface group": row.get("size"),
+            "Display orientation": display_orientation(row) or "Uncertain",
+            "Orientation evidence": row.get("orientation_basis"),
+            "Display faces": row.get("display_face_count"),
             "Supplied physical size": row.get("physical_size"),
             "Approx. surface ratio": f"{row['ratio']}:1" if row.get("ratio") else None,
             "Dimensions": f"{size[0]} × {size[1]} px" if size else None, "Scene light": row.get("light"),
