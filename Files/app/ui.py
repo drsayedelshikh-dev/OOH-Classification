@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from .config import DATA, MEMORY_PROFILES, MODELS, MODES, ORGANIZATIONS, ROOT, WEIGHTS, Settings
 from .exporter import export, export_plan
 from .gallery import CardDelegate, Detail, GalleryModel
+from .gemini_dialog import GeminiReviewDialog, GeminiSession, can_offer_review, review_needed
 from .imaging import EXTENSIONS, discover
 from .orientation import display_orientation
 from .orientation_corrections import apply_orientation_corrections, corrected_row, save_orientation
@@ -284,6 +285,7 @@ class Window(QMainWindow):
         super().__init__()
         self.directory = directory
         self.store = Store(directory)
+        self.gemini_session = GeminiSession(self)
         self.startup_warning = ""
         try:
             self.settings = Settings.load(directory)
@@ -300,7 +302,7 @@ class Window(QMainWindow):
         self.import_pool = QThreadPool(self)
         self.import_pool.setMaxThreadCount(2)
         self.nav = {}
-        self.setWindowTitle("OOH Intelligence 2.0.3")
+        self.setWindowTitle("OOH Intelligence 2.1")
         assets = Path(getattr(sys, "_MEIPASS", ROOT.parent)) / "assets"
         self.setWindowIcon(QIcon(str(assets / "ooh.ico")))
         self.setMinimumSize(950, 680)
@@ -319,7 +321,7 @@ class Window(QMainWindow):
         mark.setFixedSize(59, 44)
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
         side.addWidget(mark)
-        side.addWidget(label("Intelligence 2.0.3", "brand"))
+        side.addWidget(label("Intelligence 2.1", "brand"))
         side.addSpacing(27)
         self.pages = QStackedWidget()
         self.navigation = QButtonGroup(self)
@@ -564,7 +566,19 @@ class Window(QMainWindow):
     def open_detail(self, row):
         has_digest = bool(row.get("digest"))
         orientation = self.correct_orientation if has_digest and row.get("type") in ("Execution", "Uncertain") else None
-        Detail(row, self, feedback=self.correct_photo if has_digest else None, orientation=orientation).exec()
+        strict = bool(self.statistics.get("reference_required"))
+        gemini = self.review_with_gemini if can_offer_review(row, strict=strict) else None
+        Detail(row, self, feedback=self.correct_photo if has_digest else None,
+               orientation=orientation, gemini=gemini).exec()
+
+    def review_with_gemini(self, row, parent):
+        if self.thread or self.gemini_session.busy:
+            self.notice("Review with Gemini", "Wait for processing or the current review to finish.", parent)
+            return None
+        if not (can_offer_review(row, strict=bool(self.statistics.get("reference_required"))) and review_needed(row)):
+            return None
+        dialog = GeminiReviewDialog(row, self.gemini_session, parent.pix, parent)
+        return dialog.suggestion if dialog.exec() == dialog.DialogCode.Accepted else None
 
     def correct_orientation(self, row, orientation, parent):
         if self.thread:
@@ -1294,6 +1308,7 @@ class Window(QMainWindow):
             event.ignore()
             self.thread.finished.connect(lambda: QTimer.singleShot(0, self.close))
         else:
+            self.gemini_session.key = ""
             super().closeEvent(event)
 
 

@@ -1,5 +1,21 @@
 # OOH Intelligence 2.0 implementation notes
 
+## 2.1 optional Gemini review
+
+A user can request a second opinion on a selected execution photo with
+uncertain display orientation. Gemini proposes display corners. The app
+validates the corners and measures the orientation locally. The user chooses
+whether to apply the suggestion as a local orientation correction. The
+correction affects orientation folders and preserves the prior campaign and
+quality decisions.
+
+The regular analysis uses the same local models. The optional review requires
+internet access, a user-provided key, and an upload confirmation for each
+photo. Version 2.1 uses Python's standard HTTPS client with the existing
+image libraries. The 71-test Linux run included mocked API responses, consent,
+file-integrity checks, and orientation approval. Live Google requests require
+the user's API key.
+
 ## 2.0.3 display localization and export
 
 The app omits the **Unclassified** format folder. It checks the visible

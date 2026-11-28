@@ -29,3 +29,17 @@ Models are never downloaded during normal use. A recent run can be reopened from
 - **Uncertain_Orientation** means no clear vertical or horizontal placement was available. Rerun a saved analysis from an older version when a photo contains two angled faces. Variant folder names such as Landscape and Portrait are replaced by the display orientation folders.
 
 - If a kiosk or banner was sorted using 2.0.2 or an earlier release, start a new analysis in 2.0.3. Open the photo in the gallery to review the detected surface and correct the export orientation when needed.
+
+
+## Gemini review
+
+- For the review button, open a selected execution from the gallery and use
+  **Uncertain** if you need to mark an existing orientation as doubtful.
+- A quota error means that the provider rejected the request for rate or usage
+  limits. Check your current Google project limits. The app makes one request
+  per confirmation.
+- If a reviewed display is too small, blocked, or ambiguous, use **Set
+  orientation** to make a local correction after inspecting the full photo.
+- Create your key in a Gemini Developer API project and enter it only in the
+  app's masked key field. The app uses its existing offline workflow whenever
+  you run the normal analysis.

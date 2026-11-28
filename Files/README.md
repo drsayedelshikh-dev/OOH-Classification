@@ -1,13 +1,13 @@
-# OOH Intelligence 2.0.3
+# OOH Intelligence 2.1
 **Smarter Outdoor Execution Selection**
 
-OOH Intelligence is a Python desktop application for sorting agency campaign photography locally. Import a campaign folder, review the automated selections and their component scores, and export original files grouped by OOH format. Once installed, normal operation has no account, uploads, APIs, telemetry, or model downloads.
+OOH Intelligence is a Python desktop application for sorting agency campaign photography locally. Import a campaign folder, review the automated selections and their component scores, and export original files grouped by OOH format. The regular analysis and export workflow runs offline. An optional Gemini review can suggest orientation for a single uncertain photo.
 
 ## Portable launch on Windows
 
-On 64-bit Windows 10 or 11, extract the complete portable ZIP. Double-click **App.exe** or **Launch_V2_0_3.bat**. Keep the **Files** folder beside both launchers. The portable package includes Python, its dependencies, and the AI models. It works offline after extraction.
+On 64-bit Windows 10 or 11, extract the complete portable ZIP. Double-click **App.exe** or **Launch_V2_1.bat**. Keep the **Files** folder beside both launchers. The portable package includes Python, its dependencies, and the AI models. It works offline after extraction.
 
-To upgrade, extract the full 2.0.3 ZIP to a new folder and open its launcher. The app uses the existing Windows settings and analysis history. Start a new analysis to apply the revised advertising-display detection to photos processed with older versions.
+To upgrade, extract the full 2.1 ZIP to a new folder and open its launcher. The app uses the existing Windows settings and analysis history. Start a new analysis to apply the revised advertising-display detection to photos processed with older versions.
 
 ## Install and launch from source on Windows
 
@@ -45,6 +45,14 @@ On a Windows x64 PC with the app installed and models ready, run `build_windows.
 The score bands are Outstanding (90–100), Excellent (80 to below 90), Good (75 to below 80), Average (60 to below 75), and Poor (below 60). Settings weights are proportionally normalized across the available criteria. Traffic importance is a separate multiplier for context. Traffic is detected visual context in the photo. Context scoring recognizes roadside, pedestrian, and interior scenes. Similar photos are marked for review and retained if eligible. Identical bytes or identical oriented RGB pixels get one representative, selected deterministically by scan order. Input files stay in place. Selected HEIC and HEIF photos export as JPEG by default. Old 2.0 settings with the Original HEIC option switch to JPEG after installing 2.0.1. Existing PNG settings are preserved. You can explicitly choose PNG or Original in Settings. Other formats are exported as verified original-byte copies.
 
 A clearly named folder or file containing a suffix such as `12x4m` can supply a physical group label. The app reports that value as supplied information. Proportions are estimated from an inferred region and only used when its geometry supports sizing. The exporter uses placement orientation for its primary folders. A tall mall display stays Vertical in a wide photo. A pair of adjacent faces on one broad advertising structure can be Horizontal even when each face is foreshortened. Run a new analysis to detect paired faces in earlier photos.
+
+## Optional Gemini orientation review
+
+1. Run the local analysis, then open an uncertain selected execution photo in the **Gallery**. You can mark an incorrectly sorted selection **Uncertain** using **Set orientation**.
+2. Choose **Review with Gemini**. Enter your Gemini Developer API key and confirm the upload for that photo. Use a key from a free-tier project if you want to avoid API charges.
+3. Review the suggestion. Apply it if the proposed orientation is right, or keep your current result. Export again to use the saved orientation.
+
+Each review uses Gemini 3.5 Flash-Lite and sends one resized JPEG of the photo to Google. Normal analysis, campaign matching, and exporting stay on the computer. The API key is held for the app session. The free tier is subject to project quotas. A key from a paid project can incur charges, and the app cannot verify its billing tier. Google may use free-tier submissions for product improvement, so use only public or approved test photos without confidential or personal information. [Get a Gemini API key](https://ai.google.dev/gemini-api/docs/api-key) · [Pricing and quotas](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) · [Google data terms](https://aistudio.google.com/docs/terms#unpaid-services)
 
 ## Desktop screenshots
 

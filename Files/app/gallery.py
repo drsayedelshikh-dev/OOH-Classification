@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBox
     QPushButton, QScrollArea, QSlider, QStyledItemDelegate, QVBoxLayout, QWidget)
 from PIL.ImageQt import ImageQt
 
+from .gemini_dialog import review_needed
 from .imaging import load
 from .orientation import display_orientation
 from .orientation_corrections import AUTOMATIC, ORIENTATION_CHOICES, corrected_row
@@ -178,7 +179,7 @@ class PreviewTask(QRunnable):
 
 
 class Detail(QDialog):
-    def __init__(self, row, parent, feedback=None, orientation=None):
+    def __init__(self, row, parent, feedback=None, orientation=None, gemini=None):
         super().__init__(parent)
         self.setWindowTitle(row["name"])
         self.resize(1120, 750)
@@ -224,6 +225,7 @@ class Detail(QDialog):
         heading.setWordWrap(True)
         content.addWidget(heading)
         form = QFormLayout()
+        self.gemini_button = None
         self.orientation_value = QLabel()
         self.orientation_value.setTextFormat(Qt.TextFormat.PlainText)
         form.addRow("Display orientation", self.orientation_value)
@@ -242,6 +244,11 @@ class Detail(QDialog):
             )
             orientation_row.addWidget(self.orientation_save)
             form.addRow("Set orientation", orientation_row)
+        if gemini and orientation:
+            self.gemini_button = QPushButton("Review with Gemini")
+            self.gemini_button.setToolTip("Use for an uncertain orientation. A separate confirmation is required to upload the photo.")
+            self.gemini_button.clicked.connect(lambda: self.request_gemini(gemini, orientation))
+            form.addRow("", self.gemini_button)
         self.refresh_orientation()
         size = row.get("dimensions")
         score = row.get("score")
@@ -312,6 +319,14 @@ class Detail(QDialog):
         if self.row.get("orientation_override"):
             value += " · Manual"
         self.orientation_value.setText(value)
+        if self.gemini_button:
+            self.gemini_button.setEnabled(review_needed(self.row))
+
+    def request_gemini(self, review, save):
+        suggestion = review(self.row, self)
+        if suggestion:
+            self.orientation_choice.setCurrentText(suggestion)
+            self.save_orientation_selection(save)
 
     def save_orientation_selection(self, save):
         choice = self.orientation_choice.currentText()

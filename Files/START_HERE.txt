@@ -1,7 +1,7 @@
-OOH Intelligence 2.0.3
+OOH Intelligence 2.1
 Portable package for 64-bit Windows 10 and 11.
 
-Extract the complete archive to a local folder. Open App.exe or Launch_V2_0_3.bat.
+Extract the complete archive to a local folder. Open App.exe or Launch_V2_1.bat.
 Both require the Files folder beside them. It includes Python, dependencies,
 and the offline CLIP and YOLOX models.
 
@@ -31,3 +31,9 @@ Unclassified format photos go directly into their selected orientation
 folders when using format-only organization. Run a fresh analysis for improved
 kiosk and banner localization. Use the orientation control in the gallery
 detail view for any needed correction, then export again.
+
+For an optional online second opinion, open an uncertain selected photo in
+the Gallery and choose Review with Gemini. Enter your Gemini Developer API key
+and confirm the upload. A free-tier project has quota limits and Google may
+use its submissions to improve its products. Use only approved photos
+without confidential or personal information.
