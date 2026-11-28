@@ -6,6 +6,13 @@ Smarter Outdoor Execution Selection.
 
 The archive includes Windows setup and build scripts, offline model setup instructions, and automated tests.
 
+## OOH Intelligence 2.0.3 for Windows
+
+- [Download the complete Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v2.0.3-windows-x64).
+- [Download the Python source and build scripts](https://raw.githubusercontent.com/drsayedelshikh-dev/OOH-Classification/main/OOH_Intelligence_2.0.3_Source.zip).
+
+Extract the ZIP and open `App.exe` or `Launch_V2_0_3.bat`. Start a new analysis to refresh the detected display orientation. This update removes Unclassified format folders. Use Set orientation in a photo's gallery detail view to correct its next export. HEIC exports use JPEG by default.
+
 ## OOH Intelligence 2.0.2 for Windows
 
 - [Download the complete Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v2.0.2-windows-x64).
