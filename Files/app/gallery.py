@@ -7,12 +7,13 @@ import numpy as np
 from PySide6.QtCore import (QAbstractListModel, QModelIndex, QObject, QPointF, QRunnable, QRect,
                            QSize, Qt, QThreadPool, Signal)
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel,
     QPushButton, QScrollArea, QSlider, QStyledItemDelegate, QVBoxLayout, QWidget)
 from PIL.ImageQt import ImageQt
 
 from .imaging import load
 from .orientation import display_orientation
+from .orientation_corrections import AUTOMATIC, ORIENTATION_CHOICES, corrected_row
 
 
 class GalleryModel(QAbstractListModel):
@@ -177,7 +178,7 @@ class PreviewTask(QRunnable):
 
 
 class Detail(QDialog):
-    def __init__(self, row, parent, feedback=None):
+    def __init__(self, row, parent, feedback=None, orientation=None):
         super().__init__(parent)
         self.setWindowTitle(row["name"])
         self.resize(1120, 750)
@@ -223,6 +224,25 @@ class Detail(QDialog):
         heading.setWordWrap(True)
         content.addWidget(heading)
         form = QFormLayout()
+        self.orientation_value = QLabel()
+        self.orientation_value.setTextFormat(Qt.TextFormat.PlainText)
+        form.addRow("Display orientation", self.orientation_value)
+        if orientation:
+            orientation_row = QHBoxLayout()
+            self.orientation_choice = QComboBox()
+            self.orientation_choice.addItems(ORIENTATION_CHOICES)
+            self.orientation_choice.setCurrentText(row.get("orientation_override", AUTOMATIC))
+            self.orientation_choice.setToolTip("Choose how this photo is filed on its next export.")
+            orientation_row.addWidget(self.orientation_choice, 1)
+            self.orientation_save = QPushButton("Save")
+            self.orientation_save.setEnabled(False)
+            self.orientation_save.clicked.connect(lambda: self.save_orientation_selection(orientation))
+            self.orientation_choice.currentTextChanged.connect(
+                lambda choice: self.orientation_save.setEnabled(choice != self.row.get("orientation_override", AUTOMATIC))
+            )
+            orientation_row.addWidget(self.orientation_save)
+            form.addRow("Set orientation", orientation_row)
+        self.refresh_orientation()
         size = row.get("dimensions")
         score = row.get("score")
         fields = {
@@ -232,8 +252,7 @@ class Detail(QDialog):
             "Image type": row.get("type"), "OOH format": row.get("format"),
             "Format evidence": f"{row['confidence']}/100" if row.get("confidence") is not None else "Unavailable",
             "Display": row.get("display"), "Structure": row.get("structure"),
-            "Display orientation": display_orientation(row) or "Uncertain",
-            "Orientation evidence": row.get("orientation_basis"),
+            "Automatic orientation evidence": row.get("orientation_basis"),
             "Display faces": row.get("display_face_count"),
             "Supplied physical size": row.get("physical_size"),
             "Approx. surface ratio": f"{row['ratio']}:1" if row.get("ratio") else None,
@@ -287,6 +306,19 @@ class Detail(QDialog):
         self.preview_signals = PreviewSignals()
         self.preview_signals.ready.connect(self.set_images)
         QThreadPool.globalInstance().start(PreviewTask(row, self.preview_signals))
+
+    def refresh_orientation(self):
+        value = display_orientation(self.row) or "Uncertain"
+        if self.row.get("orientation_override"):
+            value += " · Manual"
+        self.orientation_value.setText(value)
+
+    def save_orientation_selection(self, save):
+        choice = self.orientation_choice.currentText()
+        if save(self.row, choice, self):
+            self.row = corrected_row(self.row, choice)
+            self.refresh_orientation()
+            self.orientation_save.setEnabled(False)
 
     @staticmethod
     def preview_tile(parent, heading, fallback):

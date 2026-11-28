@@ -9,8 +9,8 @@ import cv2
 import numpy as np
 
 from .references import locate
-from .orientation import paired_faces, single_face
-from .imaging import area, intersection, proposals
+from .orientation import orientation_from_ratio, paired_faces, single_face
+from .imaging import area, intersection, panel_boundary, panel_edges, proposals
 from .models import LIGHT_PROMPTS, REGION_PROMPTS, SCENE_PROMPTS, TYPE_GROUPS, TYPE_PROMPTS, VEHICLES, evidence
 
 ROADSIDE = {"Unipole", "Double Unipole", "Megacom", "Bridge Banner", "Digital Billboard",
@@ -29,6 +29,13 @@ ESSENTIAL_COMPONENTS = ("Sharpness", "Visibility", "Lighting")
 DISPLAY_PROMPTS = [
     "a digital LED billboard or electronic advertising screen",
     "a printed advertising billboard or paper poster installation",
+]
+PLACEMENT_PROMPTS = [
+    *REGION_PROMPTS,
+    "a bounded commercial promotional design on a freestanding digital advertising kiosk or wall-mounted screen",
+    "a hanging promotional advertising banner with campaign lettering or product graphics",
+    "an architectural beam or column, a storefront entrance, a glass balustrade or ceiling lights without advertising",
+    "floor, escalator, ceiling, window or wall surfaces of a shopping center without a commercial display",
 ]
 PRESENTATION_PROMPTS = [
     "an advertising panel with clean smoothly installed material and an intact display",
@@ -195,6 +202,40 @@ def match_details(match):
                 region=region)
 
 
+def rank_display_candidates(candidates, similarities, edges):
+    """Rank independently plausible display faces and flag competing orientations."""
+    supported = []
+    nearby_edges = cv2.dilate(edges, np.ones((5, 5), np.uint8))
+    for index, candidate in enumerate(candidates):
+        box, region, ratio, perspective, _ = candidate
+        base_ad, base_other, kiosk, banner, architecture, surroundings = similarities[index]
+        ad = max(base_ad, kiosk, banner)
+        other = max(base_other, architecture, surroundings)
+        margin = ad-other
+        general_match = base_ad >= .20 and base_ad-base_other >= .018
+        specific_match = ad >= .21 and margin >= .026 and base_ad >= base_other-.018
+        if (not general_match and not specific_match) or margin < -.025:
+            continue
+        boundary = panel_boundary(nearby_edges, region)
+        center_x, center_y = (box[0]+box[2])*.5, (box[1]+box[3])*.5
+        centrality = max(0., 1 - math.hypot(center_x-.5, .72*(center_y-.45))*2)
+        bounded_area = min(area(box)/.11, 1.)
+        rank = (.45*(base_ad-base_other) + .55*margin + .032*boundary +
+                .015*centrality + .007*bounded_area)
+        orientation = orientation_from_ratio(ratio) if perspective >= .58 else None
+        supported.append((index, float(rank), orientation, boundary))
+    supported.sort(key=lambda entry: entry[1], reverse=True)
+    if not supported:
+        return None, (), False
+    index, rank, orientation, boundary = supported[0]
+    rival_orientations = (entry for entry in supported[1:] if entry[2] and entry[2] != orientation)
+    competing = orientation is not None and any(
+        rank-rival[1] <= (.014 if min(boundary, rival[3]) >= .35 else .008)
+        for rival in rival_orientations
+    )
+    return index, tuple(entry[0] for entry in supported[1:]), competing
+
+
 def display_faces(image, candidate, result, models, references, other_candidates, profile, checkpoint):
     """Find a plausible companion only when it can clarify the primary orientation."""
     _, region, ratio, perspective, _ = candidate
@@ -300,26 +341,27 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
         result["reason"] = f"The visual model favors {TYPES[index].lower()} over documentary execution."
         return result
     other_candidates = ()
+    competing_orientation = False
     if references is None:
         mode = getattr(settings, "mode", "Balanced")
         candidate_limit = {"Fast": 6, "Balanced": 12, "Deep Analysis": 16}.get(mode, 12)
         with timed(profile, "Advertisement localization"):
-            candidates = proposals(image, limit=candidate_limit)
+            edges = panel_edges(image)
+            candidates = proposals(image, limit=candidate_limit, edges=edges)
             if not candidates:
                 result["reason"] = "Likely execution photo. No advertising surface could be localized."
                 return result
         checkpoint()
         with timed(profile, "AI inference"):
             vectors = models.images([c[-1] for c in candidates])
-            region_scores = vectors @ models.texts(REGION_PROMPTS).T
-            margins = region_scores[:, 0] - region_scores[:, 1]
-            candidate_index = int(margins.argmax())
-            if margins[candidate_index] < .018 or region_scores[candidate_index, 0] < .20:
+            region_scores = vectors @ models.texts(PLACEMENT_PROMPTS).T
+        with timed(profile, "Advertisement localization"):
+            candidate_index, alternatives, competing_orientation = rank_display_candidates(candidates, region_scores, edges)
+            if candidate_index is None:
                 result["reason"] = "Likely execution photo. The estimated placement lacked sufficient visual evidence."
                 return result
             candidate, crop_vector = candidates[candidate_index], vectors[candidate_index]
-            other_candidates = [entry for i, entry in enumerate(candidates)
-                                if i != candidate_index and margins[i] >= .018 and region_scores[i, 0] >= .20]
+            other_candidates = [candidates[i] for i in alternatives]
     box, quad, ratio, perspective, crop = candidate
     checkpoint()
     with timed(profile, "OOH classification"):
@@ -333,6 +375,9 @@ def evaluate(image, dimensions, hint, models, settings, references, reference_ex
                       display_confidence=display_strength)
     orientation, orientation_basis, face_count = display_faces(
         image, candidate, result, models, references, other_candidates, profile, checkpoint)
+    if competing_orientation and face_count == 1:
+        orientation = None
+        orientation_basis = "Two plausible advertising surfaces disagree on orientation."
     result.update(display_orientation=orientation, orientation_basis=orientation_basis, display_face_count=face_count)
     with timed(profile, "Traffic detection"):
         if "objects" not in features:

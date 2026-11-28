@@ -72,14 +72,14 @@ def export_plan(rows, *, organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="",
         if identity in selected_sources:
             continue
         selected_sources.add(identity)
-        grouped[row["format"]].append(row)
+        grouped[_export_format(row.get("format"))].append(row)
 
     names = {}
     artwork_names = {}
     campaign = safe_name((campaign_name or "Campaign").replace(" ", "_"))
     artwork_folders = strict and organization in (CAMPAIGN_ARTWORK_FORMAT, ARTWORK_FORMAT, FORMAT_ARTWORK)
     for fmt, selected in sorted(grouped.items()):
-        format_folder = _folder_component(fmt, names)
+        format_folder = Path(_folder_component(fmt, names)) if fmt else Path()
         for row in selected:
             if not artwork_folders:
                 group = _orientation_folder(row)
@@ -103,6 +103,8 @@ def export_plan(rows, *, organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="",
                 artwork_folder = _folder_component(Path(match["reference_name"]).stem, artwork_names, artwork_id)
                 # Secondary regions are normalized in the same photograph.
                 evidence = match if match is row else {"dimensions": row.get("dimensions"), **match}
+                if match is not row and row.get("orientation_override"):
+                    evidence["orientation_override"] = row["orientation_override"]
                 group = _orientation_folder(evidence)
                 if organization == FORMAT_ARTWORK:
                     yield row, group / format_folder / artwork_folder
@@ -110,6 +112,15 @@ def export_plan(rows, *, organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="",
                     if organization == CAMPAIGN_ARTWORK_FORMAT:
                         group /= campaign
                     yield row, group / artwork_folder / format_folder
+
+
+def _export_format(value):
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    label = value.strip()
+    if safe_name(label.replace(" ", "_")).casefold() in ("unknown", "unclassified"):
+        return ""
+    return label
 
 
 def _orientation_folder(row):

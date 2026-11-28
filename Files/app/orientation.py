@@ -46,6 +46,21 @@ def panel_quad(region, dimensions=None):
         return None
 
 
+def order_panel_corners(corners):
+    """Order a detected quad by its width edges, even with a perspective slant."""
+    points = np.asarray(corners, dtype=np.float32)
+    offset = points - points.mean(axis=0)
+    angles = np.arctan2(offset[:, 1], offset[:, 0])
+    points = points[np.argsort(angles)]
+    vectors = np.roll(points, -1, axis=0) - points
+    normalized_x = np.abs(vectors[:, 0]) / np.maximum(np.linalg.norm(vectors, axis=1), 1e-6)
+    if normalized_x[1]+normalized_x[3] > normalized_x[0]+normalized_x[2]:
+        points = np.roll(points, -1, axis=0)
+    if points[:2, 1].mean() > points[2:, 1].mean():
+        points = np.roll(points, -2, axis=0)
+    return points
+
+
 def edge_geometry(corners):
     spans = np.linalg.norm(corners - np.roll(corners, -1, axis=0), axis=1)
     if min(spans) <= 0:
@@ -73,6 +88,12 @@ def single_face(region, ratio, perspective, *, artwork_ratio=None, visible_share
 
 def display_orientation(row):
     """Read a resolved orientation, or recover it from legacy display measurements."""
+    override = row.get("orientation_override")
+    if isinstance(override, str):
+        if override in ORIENTATIONS:
+            return override
+        if override == "Uncertain":
+            return None
     if "display_orientation" in row:
         value = row["display_orientation"]
         return value if isinstance(value, str) and value in ORIENTATIONS else None
@@ -81,13 +102,13 @@ def display_orientation(row):
         return None
     corners = panel_quad(region, row["dimensions"]) if row.get("dimensions") is not None else None
     if corners is not None:
-        measured_ratio, perspective = edge_geometry(corners)
+        measured_ratio, perspective = edge_geometry(order_panel_corners(corners))
     else:
         # Historical aspect ratios can stand alone when historical grouping already
         # established usable geometry. Photo proportions alone never indicate display orientation.
         label = row.get("surface_orientation") or row.get("size")
         measured_ratio, perspective = None, float(label in MEASURED_LABELS)
-    ratio = row.get("ratio") or measured_ratio
+    ratio = measured_ratio or row.get("ratio")
     artwork = row.get("artwork_aspect_ratio") if row.get("reference_status") in ("Confirmed match", "Verified") else None
     share = (row.get("reference_evidence") or {}).get("visible_share")
     if not ratio and not artwork:

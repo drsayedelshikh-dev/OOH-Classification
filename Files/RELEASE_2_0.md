@@ -1,5 +1,14 @@
 # OOH Intelligence 2.0 implementation notes
 
+## 2.0.3 display localization and export
+
+The app omits the **Unclassified** format folder. It checks the visible
+advertising display before routing a photo to Vertical or Horizontal. Color and boundary cues help locate digital displays, and the geometric measurement keeps width and height aligned on skewed surfaces. An
+ambiguous display is routed to **Uncertain_Orientation**. Open a photo in
+the gallery to review the chosen surface and set a local orientation
+correction for export. Run a new analysis to refresh automatic results from
+older sessions. HEIC continues to export as JPEG by default.
+
 ## 2.0.2 placement folders
 
 Export groups use **Vertical** and **Horizontal** as the first folders.
@@ -46,7 +55,7 @@ The Qt worker runs the pipeline outside the interface thread. One process owns O
 
 ## Validation
 
-The 2.0.2 automated suite completed 50 tests on Linux, including offline Qt startup,
+The 2.0.3 automated suite completed 61 tests on Linux, including offline Qt startup,
 the real public billboard and vehicle fixtures, export integrity, HEIC
 conversion, strict match exclusion, SQLite migration, cache-only rescoring,
 caching during cancellation, and example-derived display orientation geometry. A separate offscreen reference-mode run

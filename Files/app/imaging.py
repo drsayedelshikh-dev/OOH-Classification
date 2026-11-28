@@ -8,6 +8,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+from .orientation import order_panel_corners
+
 try:
     from pillow_heif import register_heif_opener
     register_heif_opener()
@@ -65,53 +67,84 @@ def perceptual(image):
     return int.from_bytes(np.packbits(low > np.median(low)).tobytes(), "big")
 
 
-def proposals(image, limit=12):
+def panel_edges(image):
+    """Find display boundaries in luminance and chroma, including lit screens."""
+    lab = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2LAB)
+    gray, first_color, second_color = cv2.split(cv2.GaussianBlur(lab, (5, 5), 0))
+    edges = cv2.Canny(gray, 44, 130)
+    for channel in (first_color, second_color):
+        if np.ptp(channel) >= 25:
+            edges = cv2.bitwise_or(edges, cv2.Canny(channel, 29, 87))
+    return edges
+
+
+def panel_boundary(edge_map, region):
+    """Measure traceable boundary on each edge of a normalized panel proposal."""
+    height, width = edge_map.shape
+    quad = np.asarray(region) * [width, height]
+    locations = []
+    for start, end in zip(quad, np.roll(quad, -1, axis=0)):
+        coordinates = np.rint(np.linspace(start, end, 32)).astype(int)[2:-2]
+        xs, ys = coordinates.T
+        hits = edge_map[np.clip(ys, 0, height-1), np.clip(xs, 0, width-1)] > 0
+        locations.append(float(hits.mean()))
+    # One obstructed edge is tolerable. A crop made around content inside a
+    # display often lacks evidence along several edges.
+    return float(np.mean(sorted(locations)[1:]))
+
+
+def proposals(image, limit=12, edges=None):
     rgb = np.asarray(image)
-    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    edges = cv2.Canny(blurred, 50, 145)
-    edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    blurred = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (5, 5), 0)
+    if edges is None:
+        edges = panel_edges(image)
+    closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    contours, _ = cv2.findContours(closed, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
     width, height = image.size
     outlines = []
-    for contour in sorted(contours, key=cv2.contourArea, reverse=True)[:120]:
-        if not .012 <= cv2.contourArea(contour) / (width * height) <= .72:
+    for contour in sorted(contours, key=cv2.contourArea, reverse=True)[:180]:
+        if not .009 <= cv2.contourArea(contour) / (width * height) <= .72:
             continue
         quad = cv2.approxPolyDP(contour, .025 * cv2.arcLength(contour, True), True)
         if len(quad) == 4 and cv2.isContourConvex(quad):
             outlines.append(quad.reshape(4, 2))
-        if len(outlines) == 8:
+        if len(outlines) == 18:
             break
     outlines.extend(parallel_surfaces(blurred))
-    candidates = []
+    surfaces = []
     for quad in outlines:
         x, y, w, h = cv2.boundingRect(quad)
-        if min(w, h) < 30 or w*h/(width*height) > .72 or cv2.contourArea(quad)/(w*h) < .55:
+        if min(w, h) < 26 or w*h/(width*height) > .72 or cv2.contourArea(quad)/(w*h) < .55:
             continue
         box = [x / width, y / height, (x+w) / width, (y+h) / height]
-        if any(iou(box, item[0]) > .73 for item in candidates):
+        if any(iou(box, item[0]) > .76 for item in surfaces):
             continue
-        points = quad.astype("float32")
-        # Angular ordering preserves adjacent edges for perspective-sensitive estimates.
-        angles = np.arctan2(*(points - points.mean(axis=0))[:, ::-1].T)
-        points = points[np.argsort(angles)]
-        offset = np.argmin(points.sum(axis=1))
-        points = np.roll(points, -offset, axis=0)
+        points = order_panel_corners(quad)
         spans = np.linalg.norm(points - np.roll(points, -1, axis=0), axis=1)
         if min(spans) < 12:
             continue
-        horizontal = (spans[0] + spans[2]) / 2
-        vertical = (spans[1] + spans[3]) / 2
-        perspective = min(spans[0], spans[2]) / max(spans[0], spans[2]) * min(
-            spans[1], spans[3]) / max(spans[1], spans[3])
+        horizontal, vertical = (spans[0]+spans[2])/2, (spans[1]+spans[3])/2
+        perspective = min(spans[0], spans[2])/max(spans[0], spans[2]) * min(
+            spans[1], spans[3])/max(spans[1], spans[3])
+        surfaces.append((box, points, horizontal, vertical, perspective))
+
+    # Reserve the strongest shape-diverse crops for semantic analysis even
+    # when architectural contours dominate the proposal budget.
+    distinctive = {}
+    for index, (_, _, horizontal, vertical, _) in enumerate(surfaces):
+        ratio = horizontal/vertical
+        shape = "tall" if ratio <= .80 else "wide" if ratio >= 1.25 else "square"
+        distinctive.setdefault(shape, index)
+    indices = list(dict.fromkeys((*distinctive.values(), *range(len(surfaces)))))[:limit]
+    candidates = []
+    for index in indices:
+        box, points, horizontal, vertical, perspective = surfaces[index]
         target = np.float32([[0, 0], [horizontal-1, 0], [horizontal-1, vertical-1], [0, vertical-1]])
         transform = cv2.getPerspectiveTransform(points, target)
         crop = Image.fromarray(cv2.warpPerspective(rgb, transform,
                                                   (round(horizontal), round(vertical))))
         normalized = (points / [width, height]).tolist()
         candidates.append((box, normalized, float(horizontal / vertical), float(perspective), crop))
-        if len(candidates) == limit:
-            break
     return candidates
 
 

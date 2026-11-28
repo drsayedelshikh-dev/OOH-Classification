@@ -21,7 +21,8 @@ from .imaging import EXTENSIONS, discover, file_digest, load, perceptual
 from .models import Models
 from .references import ARTWORK_CACHE_VERSION, CampaignMatcher, Reference, artwork
 
-ANALYSIS_VERSION = 21
+ANALYSIS_VERSION = 22
+ORIENTATION_REVISION = 3
 FEATURE_VERSION = 20
 
 
@@ -233,7 +234,7 @@ def analyze(root, reference, output, settings, store, control, progress, model_f
     required = bool(selected_refs)
     campaign = settings.campaign.strip() or root.name
     stats.update(reference_required=required, campaign=campaign, reference_names=[], references=[],
-                 total=len(files))
+                 total=len(files), orientation_revision=ORIENTATION_REVISION)
     if not files:
         stats.update(profile=dict(profile), elapsed=time.perf_counter()-started, cache_size=store.disk_size())
         return [], ["No supported images were found.", *notes]

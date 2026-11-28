@@ -21,7 +21,8 @@ from .exporter import export, export_plan
 from .gallery import CardDelegate, Detail, GalleryModel
 from .imaging import EXTENSIONS, discover
 from .orientation import display_orientation
-from .pipeline import Cancelled, Control, analyze
+from .orientation_corrections import apply_orientation_corrections, corrected_row, save_orientation
+from .pipeline import ORIENTATION_REVISION, Cancelled, Control, analyze
 from .storage import Store
 from .theme import palette, stylesheet
 
@@ -252,6 +253,8 @@ class Worker(QObject):
             if rows is None:
                 rows, notes = analyze(self.root, self.reference, self.destination, self.settings,
                                       self.store, self.control, self.progress, statistics=self.statistics)
+            original_rows = rows
+            rows = apply_orientation_corrections(self.store, rows)
             if self.rows is not None or self.settings.auto_export:
                 try:
                     output = export(self.root, self.destination, rows, self.settings.report,
@@ -264,11 +267,11 @@ class Worker(QObject):
                     logging.exception("Export failed")
                     error = str(exc)
             if self.rows is None:
-                self.store.remember(self.root, rows, statistics=self.statistics)
+                self.store.remember(self.root, original_rows, statistics=self.statistics)
             self.finished.emit(rows, notes, output, error)
         except Cancelled:
             self.cancelled.emit()
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, sqlite3.Error) as exc:
             logging.exception("Processing failed")
             self.failed.emit(str(exc))
         except Exception:
@@ -297,7 +300,7 @@ class Window(QMainWindow):
         self.import_pool = QThreadPool(self)
         self.import_pool.setMaxThreadCount(2)
         self.nav = {}
-        self.setWindowTitle("OOH Intelligence 2.0.2")
+        self.setWindowTitle("OOH Intelligence 2.0.3")
         assets = Path(getattr(sys, "_MEIPASS", ROOT.parent)) / "assets"
         self.setWindowIcon(QIcon(str(assets / "ooh.ico")))
         self.setMinimumSize(950, 680)
@@ -316,7 +319,7 @@ class Window(QMainWindow):
         mark.setFixedSize(59, 44)
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
         side.addWidget(mark)
-        side.addWidget(label("Intelligence 2.0.2", "brand"))
+        side.addWidget(label("Intelligence 2.0.3", "brand"))
         side.addSpacing(27)
         self.pages = QStackedWidget()
         self.navigation = QButtonGroup(self)
@@ -559,7 +562,28 @@ class Window(QMainWindow):
         layout.addWidget(view, 1)
 
     def open_detail(self, row):
-        Detail(row, self, feedback=self.correct_photo if row.get("digest") else None).exec()
+        has_digest = bool(row.get("digest"))
+        orientation = self.correct_orientation if has_digest and row.get("type") in ("Execution", "Uncertain") else None
+        Detail(row, self, feedback=self.correct_photo if has_digest else None, orientation=orientation).exec()
+
+    def correct_orientation(self, row, orientation, parent):
+        if self.thread:
+            self.notice("Set orientation", "Wait for processing to finish before changing a photo’s orientation.", parent)
+            return False
+        try:
+            save_orientation(self.store, row["digest"], orientation)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            self.notice("Could not save orientation", str(exc), parent)
+            return False
+        self.rows = [
+            corrected_row(current, orientation) if current.get("digest") == row["digest"] else current
+            for current in self.rows
+        ]
+        self.filter_gallery()
+        self.refresh_export_plan()
+        if self.output and self.can_export():
+            self.export_status.setText("Orientation saved. Export again to use the updated folders.")
+        return True
 
     def feedback_campaign(self, row=None):
         campaign = (row or {}).get("campaign") or self.statistics.get("campaign")
@@ -1049,8 +1073,13 @@ class Window(QMainWindow):
     def open_history(self, item):
         if self.thread:
             return
-        self.session_root, self.rows, self.statistics = self.store.restore(
-            item.data(Qt.ItemDataRole.UserRole), include_statistics=True)
+        try:
+            source, rows, statistics = self.store.restore(
+                item.data(Qt.ItemDataRole.UserRole), include_statistics=True)
+            rows = apply_orientation_corrections(self.store, rows)
+        except (OSError, sqlite3.Error) as exc:
+            return self.notice("Could not open saved analysis", str(exc))
+        self.session_root, self.rows, self.statistics = source, rows, statistics
         self.output = None
         legacy_reference = "reference_required" not in self.statistics and any(
             row.get("reference_status") in ("Verified", "Unverified") for row in self.rows)
@@ -1058,9 +1087,11 @@ class Window(QMainWindow):
             self.statistics["reference_required"] = True
         self.export_destination.setText(str(self.session_root))
         self.refresh_results()
-        self.dashboard_note.setText(
-            "Saved campaign analysis. Run it again with reference artwork to verify 2.0 export eligibility."
-            if legacy_reference else "Saved analysis. Run a new analysis to apply current reference artwork rules.")
+        note = ("Saved campaign analysis. Run it again with reference artwork to verify 2.0 export eligibility."
+                if legacy_reference else "Saved analysis.")
+        if self.statistics.get("orientation_revision") != ORIENTATION_REVISION:
+            note += " Run a fresh analysis for the latest automatic orientation. You can also set orientation on each photo."
+        self.dashboard_note.setText(note)
         self.go("Overview")
 
     def refresh_results(self):
@@ -1250,8 +1281,8 @@ class Window(QMainWindow):
         if self.output and not QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.output))):
             self.notice("Output folder", str(self.output))
 
-    def notice(self, title, message):
-        dialog = QMessageBox(self)
+    def notice(self, title, message, parent=None):
+        dialog = QMessageBox(parent or self)
         dialog.setWindowTitle(title)
         dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setText(message)

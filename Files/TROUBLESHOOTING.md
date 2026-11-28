@@ -27,3 +27,5 @@ Models are never downloaded during normal use. A recent run can be reopened from
 - The standard portable runtime supports CPU processing. The app can detect a compatible CUDA or DirectML provider from an appropriately configured source installation.
 
 - **Uncertain_Orientation** means no clear vertical or horizontal placement was available. Rerun a saved analysis from an older version when a photo contains two angled faces. Variant folder names such as Landscape and Portrait are replaced by the display orientation folders.
+
+- If a kiosk or banner was sorted using 2.0.2 or an earlier release, start a new analysis in 2.0.3. Open the photo in the gallery to review the detected surface and correct the export orientation when needed.
