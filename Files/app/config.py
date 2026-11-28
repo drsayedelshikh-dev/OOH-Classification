@@ -15,6 +15,8 @@ MODES = ("Fast", "Balanced", "Deep Analysis")
 ORGANIZATIONS = ("Campaign → Artwork → OOH Format", "Artwork → OOH Format",
                  "OOH Format → Artwork", "Campaign → OOH Format → Relevant Size", "OOH Format only")
 MEMORY_PROFILES = ("Auto", "Low", "Standard")
+DEFAULT_HEIC_EXPORT = "JPEG"
+SETTINGS_VERSION = 2
 FORMATS = {
     "Unipole": ["unipole", "single wide highway billboard on one tall pole"],
     "Double Unipole": ["double unipole", "two highway billboard faces on pole structures"],
@@ -46,7 +48,7 @@ class Settings:
     auto_export: bool = True
     gpu: bool = True
     report: str = "JSON"
-    heic_export: str = "Original"
+    heic_export: str = DEFAULT_HEIC_EXPORT
     mode: str = "Balanced"
     match_threshold: int = 85
     campaign: str = ""
@@ -92,7 +94,14 @@ class Settings:
     @classmethod
     def load(cls, folder=DATA):
         try:
-            return cls(**json.loads((folder / "settings.json").read_text(encoding="utf-8"))).validate()
+            values = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
+            if not isinstance(values, dict):
+                raise TypeError("Settings must contain a JSON object.")
+            version = values.pop("_settings_version", None)
+            if version is None and values.get("heic_export") == "Original":
+                # 2.0 saved Original by default. Restore the agreed JPEG behavior.
+                values["heic_export"] = DEFAULT_HEIC_EXPORT
+            return cls(**values).validate()
         except FileNotFoundError:
             return cls()
 
@@ -100,5 +109,6 @@ class Settings:
         self.validate()
         folder.mkdir(parents=True, exist_ok=True)
         partial = folder / "settings.tmp"
-        partial.write_text(json.dumps(asdict(self), ensure_ascii=False, indent=2), encoding="utf-8")
+        values = dict(asdict(self), _settings_version=SETTINGS_VERSION)
+        partial.write_text(json.dumps(values, ensure_ascii=False, indent=2), encoding="utf-8")
         partial.replace(folder / "settings.json")

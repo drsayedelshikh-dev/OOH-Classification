@@ -9,9 +9,9 @@
 5. Run CLIP and YOLOX only as needed. Use the same initialized ONNX sessions within a run. Reuse whole-image features across changed reference sets where compatible.
 6. Store execution measurements independently from scoring preferences. Recompute the score and strict export eligibility when the quality threshold or weights change. Confirmed artwork evidence is a separate 0–100 index. It does not change execution quality or count as a calibrated probability.
 7. Group perceptually similar frames. Keep distinct qualifying photographs by default. **Smart Diversity** can reduce close groups while considering framing, context, format and lighting.
-8. Copy photo bytes into campaign, artwork and format groups. An optional explicit HEIC conversion preference creates compatible export copies. Generate the optional HTML report after copying photos.
+8. Copy photo bytes into campaign, artwork and format groups. The HEIC preference controls Windows-compatible export copies. In 2.0.1, JPEG is the default. Generate the optional HTML report after copying photos.
 
-The Qt worker runs the pipeline outside the interface thread. One process owns ONNX model state. Local SQLite writes are batched and completed work is flushed when a run is cancelled. Session migration preserves saved V04 results and settings. Incompatible V04 recognition measurements are recalculated. Existing user HEIC preferences are preserved, with original-byte export the default for fresh settings.
+The Qt worker runs the pipeline outside the interface thread. One process owns ONNX model state. Local SQLite writes are batched and completed work is flushed when a run is cancelled. Session migration preserves saved V04 results and settings. Incompatible V04 recognition measurements are recalculated. The 2.0.1 compatibility update changes legacy Original HEIC preferences to JPEG. PNG remains available, and Original can be explicitly selected after updating.
 
 ## Recognition and validation limits
 

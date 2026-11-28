@@ -296,7 +296,7 @@ class Window(QMainWindow):
         self.import_pool = QThreadPool(self)
         self.import_pool.setMaxThreadCount(2)
         self.nav = {}
-        self.setWindowTitle("OOH Intelligence 2.0")
+        self.setWindowTitle("OOH Intelligence 2.0.1")
         assets = Path(getattr(sys, "_MEIPASS", ROOT.parent)) / "assets"
         self.setWindowIcon(QIcon(str(assets / "ooh.ico")))
         self.setMinimumSize(950, 680)
@@ -315,7 +315,7 @@ class Window(QMainWindow):
         mark.setFixedSize(59, 44)
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
         side.addWidget(mark)
-        side.addWidget(label("Intelligence 2.0", "brand"))
+        side.addWidget(label("Intelligence 2.0.1", "brand"))
         side.addSpacing(27)
         self.pages = QStackedWidget()
         self.navigation = QButtonGroup(self)
@@ -787,7 +787,7 @@ class Window(QMainWindow):
             "auto_export": QCheckBox("Export automatically when analysis finishes"),
             "gpu": QCheckBox("Prefer an installed GPU provider"),
             "report": dropdown(["None", "JSON", "CSV", "HTML"]),
-            "heic_export": dropdown(["Original", "JPEG", "PNG"]), "theme": dropdown(["Dark", "Light"]),
+            "heic_export": dropdown(["JPEG", "PNG", "Original"]), "theme": dropdown(["Dark", "Light"]),
             "mode": dropdown(MODES), "match_threshold": spin(s.match_threshold),
             "workers": spin(s.workers, 8), "memory": dropdown(MEMORY_PROFILES),
             "organization": dropdown(ORGANIZATIONS),
@@ -1177,7 +1177,8 @@ class Window(QMainWindow):
     def refresh_export_plan(self):
         plan = self.current_export_plan()
         groups = Counter(str(group) for _, group in plan)
-        self.export_summary.setText(f"{len(plan):,} file exports · {len(groups):,} destination folders")
+        self.export_summary.setText(f"{len(plan):,} file exports · {len(groups):,} destination folders"
+                                    f" · HEIC export {self.settings.heic_export}")
         self.export_tree.clear()
         for group, count in sorted(groups.items()):
             self.export_tree.addItem(f"{group}    ·    {count:,} images")

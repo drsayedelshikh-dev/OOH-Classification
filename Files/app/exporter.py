@@ -14,7 +14,7 @@ import stat
 
 from PIL import Image, ImageOps
 
-from .config import ORGANIZATIONS
+from .config import DEFAULT_HEIC_EXPORT, ORGANIZATIONS
 from .html_report import write_campaign_report
 from .imaging import OUTPUT_PREFIX
 
@@ -112,7 +112,7 @@ def export_plan(rows, *, organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="",
                     yield row, group
 
 
-def export(root, destination, rows, report, control, progress, *, heic_format="Original",
+def export(root, destination, rows, report, control, progress, *, heic_format=DEFAULT_HEIC_EXPORT,
            organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="", reference_required=False,
            multi_artwork=False, statistics=None):
     if heic_format not in ("Original", "JPEG", "PNG"):

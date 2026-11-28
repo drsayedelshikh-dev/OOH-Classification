@@ -1,7 +1,7 @@
-OOH Intelligence 2.0
+OOH Intelligence 2.0.1
 Portable package for 64-bit Windows 10 and 11.
 
-Extract the complete archive to a local folder. Open App.exe or Launch_V2_0.bat.
+Extract the complete archive to a local folder. Open App.exe or Launch_V2_0_1.bat.
 Both require the Files folder beside them. It includes Python, dependencies,
 and the offline CLIP and YOLOX models.
 
@@ -9,9 +9,10 @@ Choose the agency photograph folder and add optional reference artwork files
 or folders. Use Balanced for routine work and Deep Analysis to review
 difficult artwork matches. Coverage and Performance show actual run results.
 
-Existing user settings and saved history are reused. Run a fresh analysis for
-current campaign verification. Original copies are the fresh-install default.
-Choose JPEG or PNG for HEIC if you prefer Windows-compatible export copies.
+Existing settings and 2.0 saved selections are reused. HEIC/HEIF photos are
+exported as JPEG by default. Old 2.0 Original HEIC preferences switch to JPEG.
+Saved PNG preferences are kept. To get JPEGs from a previous 2.0 analysis,
+reopen it and export again. The app preserves your source photos.
 
 See README.md for the workflow, AUDIT_2_0.md for benchmarks and RELEASE_2_0.md
 for implementation notes. If startup fails, look for startup.log in
