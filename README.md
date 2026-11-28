@@ -6,6 +6,14 @@ Smarter Outdoor Execution Selection.
 
 The archive includes Windows setup and build scripts, offline model setup instructions, and automated tests.
 
+## OOH Intelligence 2.0.1 for Windows
+
+- [Download the compact 2.0-to-2.0.1 HEIC update](https://raw.githubusercontent.com/drsayedelshikh-dev/OOH-Classification/main/OOH_Intelligence_2.0.1_HEIC_Update.zip).
+- [Download the full portable Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v2.0.1-windows-x64).
+- [Download the Python source and build scripts](https://raw.githubusercontent.com/drsayedelshikh-dev/OOH-Classification/main/OOH_Intelligence_2.0.1_Source.zip).
+
+Version 2.0.1 restores JPEG as the default for HEIC and HEIF exports. To update an existing 2.0 folder, close the app, extract the update and replace matching files. Reopen a saved 2.0 analysis and export again. The originals stay unchanged.
+
 ## OOH Intelligence 2.0 for Windows
 
 - [Download the full portable Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v2.0-windows-x64).
