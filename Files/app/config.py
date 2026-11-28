@@ -10,7 +10,11 @@ MODELS = (ROOT if getattr(sys, "frozen", False) else ROOT.parent) / "ai_models"
 DATA = Path(os.getenv("LOCALAPPDATA", Path.home() / ".local" / "share")) / "OOH Intelligence"
 WEIGHTS = dict(zip(("Sharpness", "Visibility", "Composition", "Context",
                     "Lighting", "Prominence", "Obstruction", "Presentation"),
-                   (20, 20, 15, 15, 10, 10, 5, 5)))
+                   (20, 25, 10, 20, 5, 10, 5, 5)))
+MODES = ("Fast", "Balanced", "Deep Analysis")
+ORGANIZATIONS = ("Campaign → Artwork → OOH Format", "Artwork → OOH Format",
+                 "OOH Format → Artwork", "Campaign → OOH Format → Relevant Size", "OOH Format only")
+MEMORY_PROFILES = ("Auto", "Low", "Standard")
 FORMATS = {
     "Unipole": ["unipole", "single wide highway billboard on one tall pole"],
     "Double Unipole": ["double unipole", "two highway billboard faces on pole structures"],
@@ -40,16 +44,25 @@ class Settings:
     sensitivity: int = 5
     traffic: int = 100
     auto_export: bool = True
-    gpu: bool = False
+    gpu: bool = True
     report: str = "JSON"
-    heic_export: str = "JPEG"
+    heic_export: str = "Original"
+    mode: str = "Balanced"
+    match_threshold: int = 85
+    campaign: str = ""
+    organization: str = ORGANIZATIONS[0]
+    multi_artwork: bool = False
+    diversity: bool = False
+    workers: int = 0
+    memory: str = "Auto"
     theme: str = "Dark"
     output: str = ""
     weights: dict = field(default_factory=lambda: WEIGHTS.copy())
     formats: dict = field(default_factory=lambda: {k: list(v) for k, v in FORMATS.items()})
 
     def validate(self):
-        for name, limit in (("threshold", 100), ("confidence", 100), ("sensitivity", 16), ("traffic", 200)):
+        for name, limit in (("threshold", 100), ("confidence", 100), ("sensitivity", 16), ("traffic", 200),
+                            ("match_threshold", 100), ("workers", 8)):
             value = getattr(self, name)
             if type(value) is not int or not 0 <= value <= limit:
                 raise ValueError(f"{name.capitalize()} must be between 0 and {limit}.")
@@ -63,11 +76,16 @@ class Settings:
             for k, v in self.formats.items()
         ):
             raise ValueError("Each format needs a name and at least one alias or visual description.")
-        if self.heic_export not in ("JPEG", "PNG"):
-            raise ValueError("Choose JPEG or PNG for HEIC export.")
-        if self.report not in ("None", "JSON", "CSV") or self.theme not in ("Dark", "Light"):
+        if self.match_threshold < 85:
+            raise ValueError("Strict artwork verification uses a minimum score of 85.")
+        if self.mode not in MODES or self.organization not in ORGANIZATIONS or self.memory not in MEMORY_PROFILES:
+            raise ValueError("Choose valid processing, organization and memory preferences.")
+        if self.heic_export not in ("Original", "JPEG", "PNG"):
+            raise ValueError("Choose Original, JPEG or PNG for HEIC export.")
+        if self.report not in ("None", "JSON", "CSV", "HTML") or self.theme not in ("Dark", "Light"):
             raise ValueError("Choose a supported report and theme.")
-        if any(type(v) is not bool for v in (self.auto_export, self.gpu)) or not isinstance(self.output, str):
+        if (any(type(v) is not bool for v in (self.auto_export, self.gpu, self.diversity, self.multi_artwork)) or
+                not isinstance(self.output, str) or not isinstance(self.campaign, str)):
             raise ValueError("Invalid preferences.")
         return self
 

@@ -2,18 +2,28 @@
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
-import csv
 from tempfile import SpooledTemporaryFile
+from time import perf_counter
+import csv
+import hashlib
 import json
+import logging
 import re
 import shutil
-import hashlib
-import logging
 import stat
 
 from PIL import Image, ImageOps
 
+from .config import ORGANIZATIONS
+from .html_report import write_campaign_report
 from .imaging import OUTPUT_PREFIX
+
+
+ORGANIZATION_MODES = ORGANIZATIONS
+CAMPAIGN_ARTWORK_FORMAT, ARTWORK_FORMAT, FORMAT_ARTWORK, CAMPAIGN_FORMAT_SIZE, FORMAT_ONLY = ORGANIZATION_MODES
+HEIC_EXTENSIONS = {".heic", ".heif", ".hif"}
+CONFIRMED = "Confirmed match"
+_REPORT_FILENAMES = {"JSON": "analysis.json", "CSV": "analysis.csv", "HTML": "campaign_report.html"}
 
 
 def safe_name(text, limit=75):
@@ -23,33 +33,97 @@ def safe_name(text, limit=75):
     return value
 
 
-def export_plan(rows):
-    grouped = defaultdict(list)
-    for row in rows:
-        if row["status"] == "Selected" and row["type"] == "Execution" and row["score"] is not None:
-            grouped[row["format"]].append(row)
-    used_format_names = set()
-    for name, selected in sorted(grouped.items()):
-        group = safe_name(name.replace(" ", "_"))
-        suffix = 2
-        while group.casefold() in used_format_names:
-            group = f"{safe_name(name.replace(' ', '_'))}_{suffix}"
+def _folder_component(label, names, identity=None):
+    key = identity if identity is not None else label
+    if key not in names:
+        base = safe_name(label.replace(" ", "_"))
+        taken = {name.casefold() for name in names.values()}
+        name, suffix = base, 2
+        while name.casefold() in taken:
+            name = f"{base}_{suffix}"
             suffix += 1
-        used_format_names.add(group.casefold())
-        sizes = {r.get("size") for r in selected if r.get("size")}
+        names[key] = name
+    return names[key]
+
+
+def _artwork_match(data):
+    return data.get("reference_status") == CONFIRMED and data.get("reference_id") and data.get("reference_name")
+
+
+def export_plan(rows, *, organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="",
+                reference_required=False, multi_artwork=False):
+    if organization not in ORGANIZATION_MODES:
+        raise ValueError("Choose a supported export organization.")
+    rows = list(rows)
+    strict = reference_required or any(row.get("reference_required") is True for row in rows)
+    grouped = defaultdict(list)
+    selected_sources = set()
+    for row in rows:
+        if row["status"] != "Selected" or row["type"] != "Execution" or row["score"] is None:
+            continue
+        if strict and not _artwork_match(row):
+            continue
+        identity = row.get("digest") or row["path"]
+        if identity in selected_sources:
+            continue
+        selected_sources.add(identity)
+        grouped[row["format"]].append(row)
+
+    names = {}
+    artwork_names = {}
+    campaign = safe_name((campaign_name or "Campaign").replace(" ", "_"))
+    artwork_folders = strict and organization in (CAMPAIGN_ARTWORK_FORMAT, ARTWORK_FORMAT, FORMAT_ARTWORK)
+    for fmt, selected in sorted(grouped.items()):
+        format_folder = _folder_component(fmt, names)
+        sizes = {row.get("size") for row in selected if row.get("size")}
         for row in selected:
-            nested = row.get("size") if len(sizes) > 1 else None
-            directory = Path(group)
-            if nested:
-                directory /= safe_name(nested.replace(" ", "_"))
-            yield row, directory
+            size = row.get("size")
+            size_folder = safe_name(size.replace(" ", "_")) if size else None
+            if not strict:
+                group = Path(format_folder)
+                if size_folder and len(sizes) > 1:
+                    group /= size_folder
+                yield row, group
+            elif not artwork_folders:
+                group = Path(format_folder)
+                if organization == CAMPAIGN_FORMAT_SIZE:
+                    group = Path(campaign) / group
+                    if size_folder:
+                        group /= size_folder
+                yield row, group
+            else:
+                matches = [row]
+                if multi_artwork:
+                    matches.extend(match for match in row.get("additional_matches") or () if _artwork_match(match))
+                used_artworks = set()
+                for match in matches:
+                    artwork_id = match["reference_id"]
+                    if artwork_id in used_artworks:
+                        continue
+                    used_artworks.add(artwork_id)
+                    artwork_folder = _folder_component(Path(match["reference_name"]).stem, artwork_names, artwork_id)
+                    group = Path(artwork_folder) / format_folder
+                    if organization == FORMAT_ARTWORK:
+                        group = Path(format_folder) / artwork_folder
+                    elif organization == CAMPAIGN_ARTWORK_FORMAT:
+                        group = Path(campaign) / group
+                        if size_folder:
+                            group /= size_folder
+                    yield row, group
 
 
-def export(root, destination, rows, report, control, progress, *, heic_format="JPEG"):
-    if heic_format not in ("JPEG", "PNG"):
-        raise ValueError("Choose JPEG or PNG for HEIC export.")
-    plan = list(export_plan(rows))
-    if not plan:
+def export(root, destination, rows, report, control, progress, *, heic_format="Original",
+           organization=CAMPAIGN_ARTWORK_FORMAT, campaign_name="", reference_required=False,
+           multi_artwork=False, statistics=None):
+    if heic_format not in ("Original", "JPEG", "PNG"):
+        raise ValueError("Choose Original, JPEG, or PNG for HEIC export.")
+    if report not in {*_REPORT_FILENAMES, "None"}:
+        raise ValueError("Choose a supported export report.")
+    export_start = perf_counter()
+    rows = list(rows)
+    plan = list(export_plan(rows, organization=organization, campaign_name=campaign_name,
+                            reference_required=reference_required, multi_artwork=multi_artwork))
+    if not plan and report != "HTML":
         return None
     destination.mkdir(parents=True, exist_ok=True)
     root = root.resolve(strict=True)
@@ -78,14 +152,14 @@ def export(root, destination, rows, report, control, progress, *, heic_format="J
     if published is None:
         raise OSError("Could not reserve an export folder.")
     seen = set()
-    exported_paths = {}
+    exported_paths = defaultdict(list)
     try:
         for i, (row, group, path) in enumerate(sources, 1):
             control.check()
             target_dir = published / group
             target_dir.mkdir(parents=True, exist_ok=True)
             stem, ext = safe_name(path.stem, 130), path.suffix
-            convert = ext.lower() in {".heic", ".heif", ".hif"}
+            convert = heic_format != "Original" and ext.lower() in HEIC_EXTENSIONS
             if convert:
                 ext = ".jpg" if heic_format == "JPEG" else ".png"
             filename, number = stem + ext, 2
@@ -105,29 +179,66 @@ def export(root, destination, rows, report, control, progress, *, heic_format="J
                 else:
                     copy_verified(path, output, row["digest"], control)
             shutil.copystat(path, target)
-            exported_paths[row["path"]] = (group / filename).as_posix()
+            exported_paths[row["path"]].append((group / filename).as_posix())
             seen.add(str(group / filename).casefold())
             progress(dict(stage="Exporting selected images", done=i, total=len(plan)))
-        if report in ("JSON", "CSV"):
-            rows = [dict(row, exported_file=exported_paths.get(row["path"])) for row in rows]
-        if report == "JSON":
-            (published / "analysis.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
-        if report == "CSV":
-            with (published / "analysis.csv").open("w", newline="", encoding="utf-8-sig") as stream:
-                fields = "path name status type format score confidence traffic dimensions reference_name reference_status reference_inliers reference_agreement exported_file reason".split()
-                writer = csv.DictWriter(stream, fields, extrasaction="ignore")
-                writer.writeheader()
-                for row in rows:
-                    writer.writerow({k: ("'" + v if isinstance(v, str) and v.lstrip().startswith(
-                        ("=", "+", "-", "@")) else v) for k, v in row.items() if k in fields})
         control.check()
-        return published
     except BaseException:
         try:
             shutil.rmtree(published, onexc=remove_readonly)
         except OSError:
             logging.exception("Could not remove incomplete export %s", published)
         raise
+
+    if statistics is not None:
+        statistics.setdefault("profile", {})["Export"] = perf_counter() - export_start
+    if report != "None":
+        from .pipeline import Cancelled
+
+        report_start = perf_counter()
+        progress(dict(stage="Preparing optional report", done=len(plan), total=len(plan)))
+        try:
+            _write_report(published, rows, report, exported_paths, statistics or {}, control)
+        except (OSError, ValueError):
+            logging.exception("Images exported, but the optional report could not be written")
+            progress(dict(stage="Images exported", done=len(plan), total=len(plan),
+                          report_error="The optional analysis report could not be written."))
+        except Cancelled:
+            progress(dict(stage="Images exported", done=len(plan), total=len(plan),
+                          report_error="The optional analysis report was cancelled."))
+        if statistics is not None:
+            statistics["profile"]["Report"] = perf_counter() - report_start
+    return published
+
+
+def _write_report(destination, rows, report, exported_paths, statistics, control):
+    report_file = destination / _REPORT_FILENAMES[report]
+    partial = report_file.with_suffix(".partial")
+    report_rows = []
+    for row in rows:
+        paths = exported_paths.get(row["path"], [])
+        report_rows.append(dict(row, exported_file=paths[0] if paths else None, exported_files=paths))
+    try:
+        with partial.open("x", encoding="utf-8-sig" if report == "CSV" else "utf-8", newline="") as stream:
+            if report == "JSON":
+                json.dump(report_rows, stream, ensure_ascii=False, indent=2)
+            elif report == "CSV":
+                fields = (
+                    "path name status type format score confidence traffic dimensions reference_name "
+                    "reference_status reference_score reference_inliers reference_agreement exported_file exported_files reason"
+                ).split()
+                writer = csv.DictWriter(stream, fields, extrasaction="ignore")
+                writer.writeheader()
+                for row in report_rows:
+                    control.check()
+                    writer.writerow({key: "'" + value if isinstance(value, str) and value.lstrip().startswith(
+                        ("=", "+", "-", "@")) else value for key, value in row.items() if key in fields})
+            else:
+                write_campaign_report(stream, destination, report_rows, statistics, control)
+        control.check()
+        partial.replace(report_file)
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def copy_verified(path, output, expected_digest, control):

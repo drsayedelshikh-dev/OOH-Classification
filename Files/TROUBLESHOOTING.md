@@ -15,3 +15,13 @@
 | Details for an error | See `%LOCALAPPDATA%\OOH Intelligence\application.log`. The app keeps two rotated backups. Source paths and campaign filenames can appear in the local logs, reports and cache. |
 
 Models are never downloaded during normal use. A recent run can be reopened from **Import**. Existing run decisions stay associated with their saved results, and a renewed export verifies source hashes.
+
+
+## Campaign matching and performance in 2.0
+
+- If artwork matches remain low, verify that **Reference Artworks** contains the original creative versions in the photos. Try **Deep Analysis** on a smaller set when the display is distant, cropped, dark, or obstructed.
+- A probable or uncertain match remains in the gallery for review. Changing the execution quality threshold only changes execution selection. Strict campaign verification still applies.
+- **Performance** lists measured stages, file throughput and cache activity. A changed weight or quality threshold uses cached measurements where possible. The first 2.0 run needs a new verification pass for V04 measurements. Saved sessions remain accessible.
+- If Windows cannot open an exported HEIC, choose **JPEG** under **HEIC export format** and export again. **Original** retains exact source bytes. JPEG and PNG are encoded export copies.
+- If export cannot create a directory, select a writable destination. Campaign and artwork organization settings can shorten deep output paths.
+- The standard portable runtime supports CPU processing. The app can detect a compatible CUDA or DirectML provider from an appropriately configured source installation.

@@ -21,18 +21,18 @@ cv2.setNumThreads(2)
 
 
 def discover(root, excluded=(), checkpoint=lambda: None, on_error=None):
-    excluded = {p.resolve() for p in excluded if p and p.resolve() != root.resolve()}
-    def skip(path):
-        return (path.is_symlink() or getattr(path, "is_junction", lambda: False)()
-                or path.resolve() in excluded)
+    canonical_root = root.resolve()
+    exclusions = {p.resolve() for p in excluded if p} - {canonical_root}
     for base, dirs, files in os.walk(root, onerror=on_error):
         checkpoint()
         here = Path(base)
+        canonical = canonical_root / here.relative_to(root)
         dirs[:] = sorted(d for d in dirs if not d.casefold().startswith(
-            (OUTPUT_PREFIX.casefold(), ".ooh-stage-")) and not skip(here / d))
+            (OUTPUT_PREFIX.casefold(), ".ooh-stage-")) and canonical / d not in exclusions
+            and not (here / d).is_symlink() and not getattr(here / d, "is_junction", lambda: False)())
         for name in sorted(files):
             path = here / name
-            if path.suffix.lower() in EXTENSIONS and not skip(path):
+            if path.suffix.lower() in EXTENSIONS and canonical / name not in exclusions and not path.is_symlink():
                 yield path
 
 
@@ -45,7 +45,8 @@ def load(path, limit=1200, identity=False):
     with Image.open(path) as source:
         if source.width * source.height > 65_000_000:
             raise ValueError("Image exceeds the 65 megapixel decoding limit.")
-        full = ImageOps.exif_transpose(source).convert("RGB")
+        ImageOps.exif_transpose(source, in_place=True)
+        full = source if source.mode == "RGB" else source.convert("RGB")
         dimensions = full.size
         digest = None
         if identity:
@@ -54,6 +55,7 @@ def load(path, limit=1200, identity=False):
                 hasher.update(full.crop((0, start, full.width, min(start + 128, full.height))).tobytes())
             digest = hasher.hexdigest()
         full.thumbnail((limit, limit), Image.Resampling.LANCZOS)
+        # Exiting the Image.open context leaves a materialized image usable, including RGB inputs.
         return full, dimensions, digest
 
 
@@ -63,8 +65,9 @@ def perceptual(image):
     return int.from_bytes(np.packbits(low > np.median(low)).tobytes(), "big")
 
 
-def proposals(image):
-    gray = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2GRAY)
+def proposals(image, limit=12):
+    rgb = np.asarray(image)
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     edges = cv2.Canny(blurred, 50, 145)
     edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
@@ -103,11 +106,11 @@ def proposals(image):
             spans[1], spans[3]) / max(spans[1], spans[3])
         target = np.float32([[0, 0], [horizontal-1, 0], [horizontal-1, vertical-1], [0, vertical-1]])
         transform = cv2.getPerspectiveTransform(points, target)
-        crop = Image.fromarray(cv2.warpPerspective(np.asarray(image), transform,
+        crop = Image.fromarray(cv2.warpPerspective(rgb, transform,
                                                   (round(horizontal), round(vertical))))
         normalized = (points / [width, height]).tolist()
         candidates.append((box, normalized, float(horizontal / vertical), float(perspective), crop))
-        if len(candidates) == 12:
+        if len(candidates) == limit:
             break
     return candidates
 

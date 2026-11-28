@@ -1,28 +1,21 @@
-OOH Intelligence V04
-Portable package for Windows 10 and 11, x64.
+OOH Intelligence 2.0
+Portable package for 64-bit Windows 10 and 11.
 
-Extract the complete ZIP to a local folder. Open App.exe or Launch_V04.bat.
-Keep the Files folder beside both launchers. It includes the Windows Python
-runtime, dependencies, and local AI models.
+Extract the complete archive to a local folder. Open App.exe or Launch_V2_0.bat.
+Both require the Files folder beside them. It includes Python, dependencies,
+and the offline CLIP and YOLOX models.
 
-In the app, choose the agency execution photos as your campaign input folder.
-If you have the original campaign designs, save them in a separate local
-folder and choose it under Reference artwork (optional).
+Choose the agency photograph folder and add optional reference artwork files
+or folders. Use Balanced for routine work and Deep Analysis to review
+difficult artwork matches. Coverage and Performance show actual run results.
 
-If startup fails, look for startup.log in %LOCALAPPDATA%\OOH Intelligence.
-Windows may identify the executable as an unsigned app. Use only the download
-from the GitHub repository you expect. See TROUBLESHOOTING.md for additional help.
+Existing user settings and saved history are reused. Run a fresh analysis for
+current campaign verification. Original copies are the fresh-install default.
+Choose JPEG or PNG for HEIC if you prefer Windows-compatible export copies.
 
-Bundled Python and third-party licenses are under Runtime and its
+See README.md for the workflow, AUDIT_2_0.md for benchmarks and RELEASE_2_0.md
+for implementation notes. If startup fails, look for startup.log in
+%LOCALAPPDATA%\OOH Intelligence. Source-side build steps are in the README.
+
+Bundled Python and third-party notices are under Notices, Runtime, and its
 Lib\site-packages distribution metadata. Qt libraries remain separate.
-The application source is included in this Files folder.
-
-When you supply a Reference artwork folder, V04 exports the highest-scoring
-qualifying photo per verified artwork. Run a new analysis after updating.
-
-V04 automatically exports selected HEIC/HEIF photos as JPEG. To choose PNG,
-open Settings, change HEIC export format, and save. Original files stay in
-place. Existing compatible formats are still copied as original bytes.
-
-V04 checks for an artwork match before running the AI models. Progress shows
-artwork matches separately from images that reach the quality threshold.

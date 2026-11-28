@@ -1,9 +1,15 @@
-# OOH Intelligence
+# OOH Intelligence 2.0
 **Smarter Outdoor Execution Selection**
 
 OOH Intelligence is a Python desktop application for sorting agency campaign photography locally. Import a campaign folder, review the automated selections and their component scores, and export original files grouped by OOH format. Once installed, normal operation has no account, uploads, APIs, telemetry, or model downloads.
 
-## Install and launch on Windows
+## Portable launch on Windows
+
+On 64-bit Windows 10 or 11, extract the complete portable ZIP. Double-click **App.exe** or **Launch_V2_0.bat**. Keep the **Files** folder beside both launchers. The portable package includes Python, its dependencies, and the AI models. It works offline after extraction.
+
+To update V04, close the app and copy the compact update's **Files** folder and **Launch_V2_0.bat** into the existing V04 directory. Allow replacement of matching files. The settings and history are stored in the Windows user profile and are reused. Older reference scores and execution measurements use a previous recognition policy, so run a new analysis to use 2.0 verification.
+
+## Install and launch from source on Windows
 
 Use 64-bit Windows 10 or 11 and [64-bit Python 3.12](https://www.python.org/downloads/windows/) with the Python launcher. Extract the source ZIP to a writable local folder. Start with a short folder path, such as `C:\OOH`.
 
@@ -31,14 +37,23 @@ On a Windows x64 PC with the app installed and models ready, run `build_windows.
 ## Analyze a campaign
 
 1. Browse for a folder or drop it into **Import**. Images in nested folders are included. JPG, PNG, WebP, BMP, TIFF, and HEIC/HEIF are supported with the included decoders. For multi-frame files, the first frame is analyzed.
-2. Optionally supply a separate reference artwork folder. With references supplied, the app verifies the specific creative by aligning local image features across the artwork. Exact copies are treated as artwork. The app exports the highest-scoring qualifying execution per verified creative. Close variants, heavy obstructions, and very small placements can remain unverified.
+2. Use **Reference Artworks** to add one artwork, several files, or a folder. With references supplied, export requires confirmed verification of the specific creative and a separate qualifying execution score. Exact copies of the creative are identified as artwork. All qualifying distinct photos export by default. Close variants, heavy obstructions, and very small placements can remain uncertain.
 3. Choose an output destination and select **Analyze & Select**. The default quality threshold is 75/100. Automatic export is enabled by default. Pause and cancel take effect at a checkpoint after the current operation.
-4. Review **Overview**, **Gallery**, and **Export**. Double-click a gallery card to inspect the source preview, estimated surface, contextual detections, and scoring breakdown. Change the threshold, scoring weights, aliases, report type, or theme in **Settings** and run analysis again to apply analysis changes.
-5. **Export** shows the chosen destination and group sizes. Outputs use `Best_OOH_Executions_YYYY-MM-DD_HH-MM-SS` with a collision suffix if needed. A requested analysis report sits beside the format folders. If zero photos qualify, the app creates no output folder.
+4. Review **Overview**, **Coverage**, **Gallery**, **Performance**, and **Export**. Double-click a gallery card to compare the reference, original photograph, detected surface, and perspective-corrected preview. Use filters to review uncertain or unrelated photos. Change the quality threshold and rerun selection to reuse measurements. Advanced settings support local feedback, processing modes, export organization, optional reports, and cache management.
+5. **Export** shows the chosen destination and group sizes. Outputs use `Best_OOH_Executions_YYYY-MM-DD_HH-MM-SS` with a collision suffix if needed. A requested analysis report sits beside the format folders. When zero photos qualify, an enabled HTML report can still summarize the campaign without copying any photos.
 
-The score bands are Outstanding (90–100), Excellent (80 to below 90), Good (75 to below 80), Average (60 to below 75), and Poor (below 60). Settings weights are proportionally normalized across the available criteria. Traffic importance is a separate multiplier for context. Traffic is detected visual context in the photo. Context scoring recognizes roadside, pedestrian, and interior scenes. Similar photos are marked for review and retained if eligible. Identical bytes or identical oriented RGB pixels get one representative, selected deterministically by scan order. Input files stay in place. Most supported formats are copied with their original bytes and metadata. Selected HEIC/HEIF photos are re-encoded at full image dimensions as JPEG by default to open in Windows Photos. Choose PNG in Settings under HEIC export format if preferred. The report records the exported filename.
+The score bands are Outstanding (90–100), Excellent (80 to below 90), Good (75 to below 80), Average (60 to below 75), and Poor (below 60). Settings weights are proportionally normalized across the available criteria. Traffic importance is a separate multiplier for context. Traffic is detected visual context in the photo. Context scoring recognizes roadside, pedestrian, and interior scenes. Similar photos are marked for review and retained if eligible. Identical bytes or identical oriented RGB pixels get one representative, selected deterministically by scan order. Input files stay in place. New installations default to verified original-byte copies, including HEIC, and existing HEIC preferences are preserved. Choose JPEG or PNG for HEIC under Settings if you prefer a separately encoded Windows-compatible export.
 
 A clearly named folder or file containing a suffix such as `12x4m` can supply a physical group label. The app reports that value as supplied information. Proportions are estimated from an inferred region and only used when its geometry supports sizing. The exporter creates size subgroups when a format contains more than one trusted size group.
+
+## Desktop screenshots
+
+The included screenshots show an offscreen run using a public roadside photo and derived sample artwork.
+
+- [Campaign workspace](screenshots/01-campaign-workspace.png)
+- [Campaign coverage](screenshots/02-campaign-coverage.png)
+- [Performance diagnostics](screenshots/03-performance.png)
+- [Artwork comparison](screenshots/04-artwork-comparison.png)
 
 ## Technology and architecture
 
@@ -47,17 +62,23 @@ A clearly named folder or file containing a suffix such as `12x4m` can supply a 
 | Desktop | PySide6 Essentials supplies Qt drag and drop, a native window, a model/view gallery, and background worker threading. |
 | Decode and measurements | Pillow, pillow-heif, OpenCV and NumPy handle orientation-aware decoding, small working images, sharpness/exposure measurements, perceptual hashes, and placement geometry. |
 | Visual classification | Quantized CLIP ViT-B/32 ONNX encoders classify using text prompts for image type, scene, format and candidates. Text vectors are reused and crop inference is batched per image. |
-| Visible objects | YOLOX-Nano ONNX uses COCO labels for visible vehicles, pedestrians and some street objects. The CPU provider is default. |
+| Visible objects | YOLOX-Nano ONNX uses COCO labels for visible vehicles, pedestrians and some street objects. The included provider is CPU. An existing compatible CUDA or DirectML runtime can be selected automatically; the app falls back to CPU if needed. |
 | Persistence | SQLite contains a versioned analysis cache and up to 20 recent sessions. Preferences are written to JSON. Thumbnails are stored locally. |
 
 The pipeline scans and hashes eligible input paths, checks for exact copies, reads or computes per-image measurements, finds similar frames, and decides eligibility. CLIP requires a sufficiently supported documentary execution class and a plausible localized surface before scoring. The classifier compares configurable format prompts with limited weighting for agency aliases. Numeric evidence indicates a relative model margin, expressed as a 0–100 index. Scores and format evidence gates are configurable decision rules.
 
-Surface proposals come from contours and opposing edges. A perspective transform is used for crop scoring. Sharpness emphasizes global detail, visibility uses placement detail and edge clipping, composition uses framing and perspective, and prominence measures placement footprint. Lighting uses placement exposure. Object overlap and presentation cues are used only when sufficient evidence is available. Contextual object detections contained almost entirely within the display region are removed to reduce false counts from printed or displayed content. The app verifies the SHA-256 of the bytes it copies and writes directly into a uniquely reserved output folder.
+Surface proposals come from contours and opposing edges. A perspective transform is used for crop scoring. See [the audit and benchmark](AUDIT_2_0.md) and [the 2.0 implementation notes](RELEASE_2_0.md). Sharpness emphasizes global detail, visibility uses placement detail and edge clipping, composition uses framing and perspective, and prominence measures placement footprint. Lighting uses placement exposure. Object overlap and presentation cues are used only when sufficient evidence is available. Contextual object detections contained almost entirely within the display region are removed to reduce false counts from printed or displayed content. The app verifies the SHA-256 of the bytes it copies and writes directly into a uniquely reserved output folder.
 
 ```text
 OOH_Intelligence/
   main.py
   app/
+    diagnostics.py      Local CPU and memory estimates
+    duplicates.py       Indexed visual grouping and optional diversity
+    feedback.py         Campaign-scoped correction database
+    feedback_ui.py      Review and local import/export dialogs
+    html_report.py      Standalone campaign report
+    references.py       Indexed artwork retrieval and geometric verification
     analysis.py         Scoring, format classification and evidence gates
     config.py           Preferences, format definitions and file locations
     exporter.py         Export plan and verified copy workflow
@@ -109,10 +130,3 @@ The benchmark uses the chosen folder without exporting, and reports fresh and wa
 ## Improve accuracy with agency photographs
 
 Label a representative dataset by image type, documented format, principal surface corners, visible obstructions, and reviewer quality preferences. Include lookalike mockups, artwork exports, unfamiliar formats, difficult angles, and matched day/night or busy/empty shots. Split by campaign and location so near-identical photos stay in one split. Measure false auto-exports and missed qualifying photos on held-out campaigns. Use the labels to train a dedicated placement detector, calibrate the uncertainty gate, expand agency aliases, and tune the ranking against reviewer preferences. Retain a separate group of unknown formats to test abstention. Integrations are localized in `app/models.py` and `app/analysis.py`.
-
-### Reference processing in V04
-
-Artwork verification runs before AI inference. Images that do not match skip
-the AI scoring step. Progress shows artwork matches and threshold-qualified
-photos separately. Cached V03 results that already verified artwork are reused
-when their files and settings still match.

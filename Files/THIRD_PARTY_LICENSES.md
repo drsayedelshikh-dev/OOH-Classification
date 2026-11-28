@@ -18,3 +18,9 @@ The source archive does not vendor the dependency wheels or model files. Review 
 | YOLOX-Nano checkpoint | YOLOX release 0.1.1rc0. The project uses Apache-2.0. [Project license](https://github.com/Megvii-BaseDetection/YOLOX/blob/main/LICENSE), [Checkpoint release](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0) |
 
 Before distributing a binary under LGPL terms, preserve notices, provide applicable license texts and corresponding source access, and allow recipients to replace or relink LGPL components as required. The Windows builder keeps the dependency libraries separate in a one-directory bundle. The applicable upstream model cards also describe scope and limitations of use.
+
+
+2.0 reuses the pinned offline CLIP and YOLOX-Nano weights listed above. SIFT, FLANN,
+RANSAC and the image alignment code use the existing OpenCV wheel. The desktop,
+feedback storage, HTML reports and profiling add no dependencies. The public
+benchmark photo is documented in AUDIT_2_0.md. Benchmark fixtures are generated locally.
