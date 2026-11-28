@@ -6,6 +6,13 @@ Smarter Outdoor Execution Selection.
 
 The archive includes Windows setup and build scripts, offline model setup instructions, and automated tests.
 
+## OOH Intelligence 2.1 for Windows
+
+- [Download the complete Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v2.1-windows-x64).
+- [Download the Python source and build scripts](https://raw.githubusercontent.com/drsayedelshikh-dev/OOH-Classification/main/OOH_Intelligence_2.1_Source.zip).
+
+Extract the ZIP and open `App.exe` or `Launch_V2_1.bat`. The local analysis and export workflow works offline. For an uncertain selected photo, open **Review with Gemini** from its gallery details, enter your own Gemini API key, and approve the individual upload. Eligible free-tier projects have limits. Only use approved photos without confidential or personal information. [Google pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) · [Data terms](https://aistudio.google.com/docs/terms#unpaid-services).
+
 ## OOH Intelligence 2.0.3 for Windows
 
 - [Download the complete Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v2.0.3-windows-x64).
