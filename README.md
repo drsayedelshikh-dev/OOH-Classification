@@ -6,6 +6,14 @@ Smarter Outdoor Execution Selection.
 
 The archive includes Windows setup and build scripts, offline model setup instructions, and automated tests.
 
+## OOH Intelligence 2.0 for Windows
+
+- [Download the full portable Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v2.0-windows-x64).
+- [Download the compact V04-to-2.0 update](https://raw.githubusercontent.com/drsayedelshikh-dev/OOH-Classification/main/OOH_Intelligence_2.0_V04_Update.zip).
+- [Download the Python source and build scripts](https://raw.githubusercontent.com/drsayedelshikh-dev/OOH-Classification/main/OOH_Intelligence_2.0_Source.zip).
+
+Open `App.exe` or `Launch_V2_0.bat` with the `Files` folder beside it. [Audit and benchmarks](https://github.com/drsayedelshikh-dev/OOH-Classification/blob/v2.0-windows-x64/Files/AUDIT_2_0.md) and [desktop screenshots](https://github.com/drsayedelshikh-dev/OOH-Classification/tree/v2.0-windows-x64/Files/screenshots) are included.
+
 ## Portable Windows V02
 
 - [Download the full Windows x64 package](https://codeload.github.com/drsayedelshikh-dev/OOH-Classification/zip/refs/tags/v02-windows-x64).
